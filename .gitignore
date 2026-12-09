@@ -485,3 +485,8 @@ $RECYCLE.BIN/
 
 # Local engineer notes (journal, scoreboard) - never committed
 notes/
+
+# Local SQLite databases created by ingest
+*.db
+*.db-shm
+*.db-wal

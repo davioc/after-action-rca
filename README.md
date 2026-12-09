@@ -40,7 +40,8 @@ docs/                          # deploy notes and ADRs
 dotnet restore
 dotnet build
 dotnet test
-dotnet run --project src/AfterAction.Api
+dotnet run --project src/AfterAction.Api            # starts the web host
+dotnet run --project src/AfterAction.Api -- ingest # chunks data/postmortems into data/afteraction.db
 ```
 
 ## Roadmap
