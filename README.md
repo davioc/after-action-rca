@@ -3,8 +3,8 @@
 A .NET 8 minimal-API agent that answers incident questions from your past postmortems
 and runbooks, with citations — retrieval-augmented and Azure-native.
 
-**Status:** Phase 0 — scaffold. The service is a stub; ingest, search, and grounded
-answers land in the phases below.
+**Status:** Phase 2 — retrieval live. Ingest, embedding, and `POST /api/v1/search`
+work over the sample corpus; grounded answers (`/api/v1/ask`) land in Phase 3.
 
 ## What it does
 
@@ -42,7 +42,23 @@ dotnet build
 dotnet test
 dotnet run --project src/AfterAction.Api            # starts the web host
 dotnet run --project src/AfterAction.Api -- ingest # chunks data/postmortems into data/afteraction.db
+dotnet run --project src/AfterAction.Api -- embed  # embeds sections with the deterministic stub provider
 ```
+
+## Search
+
+`POST /api/v1/search` returns the top-k most relevant sections, each with
+citation fields (`filePath`, `title`, `heading`, `date`) and an excerpt:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:5000/api/v1/search `
+  -ContentType "application/json" -Body '{"query":"pool exhaustion","topK":3}'
+```
+
+Embeddings currently come from a deterministic local stub (hashed bag-of-words,
+SHA-256 based) so tests stay offline and results reproducible; Phase 4 swaps in
+Azure OpenAI — or Azure AI Search — behind the same `IEmbeddingProvider` /
+`SectionSearch` shapes.
 
 ## Roadmap
 

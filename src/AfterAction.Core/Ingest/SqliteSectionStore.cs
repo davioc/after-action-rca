@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 
 namespace AfterAction.Core.Ingest;
@@ -35,6 +36,13 @@ public sealed class SqliteSectionStore : IDisposable
             );
             CREATE UNIQUE INDEX IF NOT EXISTS IX_Sections_FilePath_Ordinal
                 ON Sections (FilePath, Ordinal);
+            CREATE TABLE IF NOT EXISTS SectionEmbeddings (
+                SectionId INTEGER PRIMARY KEY REFERENCES Sections(Id) ON DELETE CASCADE,
+                Provider TEXT NOT NULL,
+                Model TEXT NOT NULL,
+                Dimensions INTEGER NOT NULL,
+                Vector TEXT NOT NULL
+            );
             """;
         command.ExecuteNonQuery();
     }
@@ -110,10 +118,121 @@ public sealed class SqliteSectionStore : IDisposable
         return Convert.ToInt32(command.ExecuteScalar());
     }
 
+    /// <summary>
+    /// Sections that have no stored embedding yet, in corpus order.
+    /// </summary>
+    public IReadOnlyList<(int Id, string Content)> GetUnembeddedSections()
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT s.Id, s.Content
+            FROM Sections s
+            LEFT JOIN SectionEmbeddings e ON e.SectionId = s.Id
+            WHERE e.SectionId IS NULL
+            ORDER BY s.FilePath, s.Ordinal;
+            """;
+
+        using var reader = command.ExecuteReader();
+        var results = new List<(int, string)>();
+        while (reader.Read())
+        {
+            results.Add((reader.GetInt32(0), reader.GetString(1)));
+        }
+
+        return results;
+    }
+
+    /// <summary>
+    /// Persists embeddings for section rows in one transaction. Re-embedding a
+    /// section replaces its previous vector.
+    /// </summary>
+    public void UpsertEmbeddings(IReadOnlyList<SectionEmbedding> embeddings)
+    {
+        ArgumentNullException.ThrowIfNull(embeddings);
+
+        using var connection = OpenConnection();
+        using var transaction = connection.BeginTransaction();
+
+        foreach (var embedding in embeddings)
+        {
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = """
+                INSERT OR REPLACE INTO SectionEmbeddings (SectionId, Provider, Model, Dimensions, Vector)
+                VALUES ($id, $provider, $model, $dimensions, $vector);
+                """;
+            command.Parameters.AddWithValue("$id", embedding.SectionId);
+            command.Parameters.AddWithValue("$provider", embedding.Provider);
+            command.Parameters.AddWithValue("$model", embedding.Model);
+            command.Parameters.AddWithValue("$dimensions", embedding.Vector.Length);
+            command.Parameters.AddWithValue("$vector", JsonSerializer.Serialize(embedding.Vector));
+            command.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
+    }
+
+    /// <summary>All sections that have a stored embedding, in corpus order.</summary>
+    public IReadOnlyList<EmbeddedSection> GetEmbeddedSections()
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT s.FilePath, s.Title, s.Heading, s.Ordinal, s.Date, s.Content, e.Vector
+            FROM Sections s
+            INNER JOIN SectionEmbeddings e ON e.SectionId = s.Id
+            ORDER BY s.FilePath, s.Ordinal;
+            """;
+
+        using var reader = command.ExecuteReader();
+        var results = new List<EmbeddedSection>();
+        while (reader.Read())
+        {
+            var vector = JsonSerializer.Deserialize<float[]>(reader.GetString(6))
+                ?? throw new InvalidOperationException("Stored embedding vector failed to deserialize.");
+
+            results.Add(new EmbeddedSection(
+                new SectionChunk(
+                    reader.GetString(0),
+                    reader.GetString(1),
+                    reader.GetString(2),
+                    reader.GetInt32(3),
+                    reader.IsDBNull(4) ? null : reader.GetString(4),
+                    reader.GetString(5)),
+                vector));
+        }
+
+        return results;
+    }
+
+    public int CountEmbedded()
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM SectionEmbeddings;";
+        return Convert.ToInt32(command.ExecuteScalar());
+    }
+
+    /// <summary>Removes every stored embedding (sections keep their rows).</summary>
+    public void ClearEmbeddings()
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM SectionEmbeddings;";
+        command.ExecuteNonQuery();
+    }
+
     private SqliteConnection OpenConnection()
     {
         var connection = new SqliteConnection(_connectionString);
         connection.Open();
+
+        // Enforce ON DELETE CASCADE so re-ingesting a file drops its stale embeddings.
+        using var pragma = connection.CreateCommand();
+        pragma.CommandText = "PRAGMA foreign_keys = ON;";
+        pragma.ExecuteNonQuery();
+
         return connection;
     }
 
