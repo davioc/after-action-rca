@@ -1,5 +1,7 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+<Project Sdk="Microsoft.NET.Sdk.Web"><!-- TargetFramework, LangVersion, Nullable and ImplicitUsings come from Directory.Build.props. -->
 
-  <!-- TargetFramework, LangVersion, Nullable and ImplicitUsings come from Directory.Build.props. -->
 
+  <ItemGroup>
+    <ProjectReference Include="..\AfterAction.Core\AfterAction.Core.csproj" />
+  </ItemGroup>
 </Project>

@@ -1,5 +1,7 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk"><!-- TargetFramework, LangVersion, Nullable and ImplicitUsings come from Directory.Build.props. -->
 
-  <!-- TargetFramework, LangVersion, Nullable and ImplicitUsings come from Directory.Build.props. -->
 
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.10" />
+  </ItemGroup>
 </Project>
