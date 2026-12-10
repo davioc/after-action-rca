@@ -3,10 +3,11 @@
 A .NET 8 minimal-API agent that answers incident questions from your past postmortems
 and runbooks, with citations — retrieval-augmented and Azure-native.
 
-**Status:** Phase 4 — Azure-ready. Grounded ask is live over the sample corpus;
-Azure OpenAI providers sit behind the same interfaces and switch on via
-configuration, with a Dockerfile and [docs/deploy.md](docs/deploy.md) for
-Container Apps deployment.
+**Status:** Phase 4 complete — deployed to Azure. Grounded ask is live at
+`afteraction.proudmeadow-31eb3141.eastus.azurecontainerapps.io` over the sample
+corpus, powered by Azure OpenAI (gpt-4.1-mini + text-embedding-3-small). The
+Azure providers sit behind the same interfaces and switch on via configuration
+alone; see [docs/deploy.md](docs/deploy.md).
 
 ## What it does
 
