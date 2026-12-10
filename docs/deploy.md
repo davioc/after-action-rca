@@ -5,7 +5,7 @@ embeddings and chat, with the sample corpus baked into the image.
 
 All commands assume the Azure CLI (`az`) is installed and you are signed in
 (`az login`). Replace the placeholder names (`afteraction-rg`,
-`afteraction-env`, `afteraction-openai`, your registry) with yours.
+`afteraction-env`, `afteraction-openai`) with yours.
 
 ## 1. Azure resources
 
@@ -37,15 +37,24 @@ az cognitiveservices account deployment create `
 
 ## 2. Build and push the image
 
-Container Registry is the simplest home for the image:
+GitHub Container Registry (ghcr.io) is free for this use case, unlike ACR
+Basic (~$5/month). Create a personal access token with `write:packages`
+permission first (GitHub → Settings → Developer settings → Personal access
+tokens), then:
 
 ```powershell
-az acr create --resource-group afteraction-rg --name afteractionacr --sku Basic
-az acr login --name afteractionacr
+docker login ghcr.io -u davioc    # password: the PAT from above
 
-docker build -t afteractionacr.azurecr.io/afteraction:latest .
-docker push afteractionacr.azurecr.io/afteraction:latest
+docker build -t afteraction:latest .
+docker tag afteraction:latest ghcr.io/davioc/after-action-rca:latest
+docker push ghcr.io/davioc/after-action-rca:latest
 ```
+
+Make the package public (GitHub → profile → Packages → after-action-rca →
+Package settings → Change visibility) so Container Apps can pull without
+credentials. The image contains no secrets. If you keep it private instead,
+add `--registry-server ghcr.io --registry-username davioc
+--registry-password <PAT>` to the create command below.
 
 ## 3. Deploy the web app
 
@@ -53,7 +62,7 @@ docker push afteractionacr.azurecr.io/afteraction:latest
 az containerapp create `
   --name afteraction --resource-group afteraction-rg `
   --environment afteraction-env `
-  --image afteractionacr.azurecr.io/afteraction:latest `
+  --image ghcr.io/davioc/after-action-rca:latest `
   --target-port 8080 --ingress external `
   --env AzureOpenAI__Endpoint="https://afteraction-openai.openai.azure.com/" `
         AzureOpenAI__ApiKey="<from: az cognitiveservices account keys list --name afteraction-openai --resource-group afteraction-rg --query key1 -o tsv>" `
