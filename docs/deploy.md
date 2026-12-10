@@ -104,6 +104,8 @@ swap from the offline stub/mock happened purely through configuration.
 | `AzureOpenAI__EmbeddingDimensions` | `1536` | Must match the embedding deployment's output size |
 | `AfterAction__AutoIngest` | `false` | Build the database from the bundled corpus when none exists |
 | `AfterAction__DbPath` | resolved | Override the SQLite database location |
+| `AfterAction__RateLimit__PermitLimit` | `60` | Requests allowed per client IP per window on `/api/v1/*`; `0` disables limiting |
+| `AfterAction__RateLimit__WindowSeconds` | `60` | Length of the fixed rate-limit window |
 
 ## Known trade-offs (documented, not bugs)
 
@@ -112,3 +114,7 @@ swap from the offline stub/mock happened purely through configuration.
 - **Azure AI Search is not in v1.** The roadmap lists it, but SQLite + cosine
   already satisfies the retrieval contract behind `SectionSearch`; swapping in
   Azure AI Search is a store-level change when corpus size demands it.
+- **Per-replica rate limiting.** The fixed-window limiter counts per replica,
+  so with multiple Container Apps replicas the effective limit scales with the
+  replica count. It is a runaway-client guard at v1 scale; a distributed
+  limiter is the upgrade path if a global quota is ever required.

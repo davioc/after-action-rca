@@ -1,4 +1,5 @@
 using AfterAction.Api.Contracts;
+using AfterAction.Api.RateLimiting;
 using AfterAction.Core.Ask;
 using AfterAction.Core.Embeddings;
 using AfterAction.Core.Ingest;
@@ -71,6 +72,16 @@ if (builder.Configuration.GetValue<bool>("AfterAction:AutoIngest"))
 }
 
 var app = builder.Build();
+
+// Phase 5: per-IP fixed-window rate limit on /api/v1 endpoints. Configurable
+// via AfterAction:RateLimit:*; PermitLimit <= 0 disables it. Counting is
+// per-replica (see docs/deploy.md for the scaling trade-off).
+var rateLimitPermitLimit = builder.Configuration.GetValue("AfterAction:RateLimit:PermitLimit", 60);
+var rateLimitWindowSeconds = builder.Configuration.GetValue("AfterAction:RateLimit:WindowSeconds", 60);
+app.UseMiddleware<RateLimiterMiddleware>(
+    rateLimitPermitLimit,
+    TimeSpan.FromSeconds(rateLimitWindowSeconds),
+    TimeProvider.System);
 
 app.MapGet("/", () => "AfterAction - retrieval-augmented RCA agent. Try POST /api/v1/search and POST /api/v1/ask.");
 
