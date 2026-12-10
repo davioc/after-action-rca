@@ -28,7 +28,7 @@ public static class IngestCli
             }
         }
 
-        var corpusDirectory = ResolveCorpusDirectory(corpusArg);
+        var corpusDirectory = CliPaths.ResolveCorpusDirectory(corpusArg);
         if (corpusDirectory is null)
         {
             Console.Error.WriteLine(
@@ -37,7 +37,7 @@ public static class IngestCli
             return 1;
         }
 
-        var dbPath = Path.GetFullPath(dbArg ?? Path.Combine(corpusDirectory, "..", "afteraction.db"));
+        var dbPath = CliPaths.ResolveDatabasePath(corpusArg, dbArg);
 
         using var store = new SqliteSectionStore(dbPath);
         var sections = IngestRunner.IngestDirectory(corpusDirectory, store);
@@ -52,32 +52,5 @@ public static class IngestCli
         }
 
         return 0;
-    }
-
-    /// <summary>
-    /// Uses --corpus when given; otherwise walks up from the current directory
-    /// looking for data/postmortems so `dotnet run --project src/AfterAction.Api -- ingest`
-    /// works from anywhere inside the repo.
-    /// </summary>
-    private static string? ResolveCorpusDirectory(string? corpusArg)
-    {
-        if (corpusArg is not null)
-        {
-            return Directory.Exists(corpusArg) ? Path.GetFullPath(corpusArg) : null;
-        }
-
-        var directory = new DirectoryInfo(Directory.GetCurrentDirectory());
-        for (var depth = 0; depth < 6 && directory is not null; depth++)
-        {
-            var candidate = Path.Combine(directory.FullName, "data", "postmortems");
-            if (Directory.Exists(candidate))
-            {
-                return candidate;
-            }
-
-            directory = directory.Parent;
-        }
-
-        return null;
     }
 }
