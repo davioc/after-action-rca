@@ -26,8 +26,8 @@ az cognitiveservices account create `
 
 az cognitiveservices account deployment create `
   --name afteraction-openai --resource-group afteraction-rg `
-  --deployment-name gpt-4o-mini --model-name gpt-4o-mini --model-format OpenAI `
-  --model-version 2024-07-18 --sku-capacity 10 --sku-name Standard
+  --deployment-name gpt-4.1-mini --model-name gpt-4.1-mini --model-format OpenAI `
+  --model-version 2025-04-14 --sku-capacity 10 --sku-name Standard
 
 az cognitiveservices account deployment create `
   --name afteraction-openai --resource-group afteraction-rg `
@@ -66,7 +66,7 @@ az containerapp create `
   --target-port 8080 --ingress external `
   --env-vars AzureOpenAI__Endpoint="https://afteraction-openai.openai.azure.com/" `
         AzureOpenAI__ApiKey="<from: az cognitiveservices account keys list --name afteraction-openai --resource-group afteraction-rg --query key1 -o tsv>" `
-        AzureOpenAI__ChatDeployment="gpt-4o-mini" `
+        AzureOpenAI__ChatDeployment="gpt-4.1-mini" `
         AzureOpenAI__EmbeddingDeployment="text-embedding-3-small" `
         AzureOpenAI__EmbeddingDimensions="1536" `
         AfterAction__AutoIngest="true"
@@ -99,7 +99,7 @@ swap from the offline stub/mock happened purely through configuration.
 |----------|---------|---------|
 | `AzureOpenAI__Endpoint` | (none) | When set with an API key, switches to Azure providers; otherwise the offline stub/mock stays active |
 | `AzureOpenAI__ApiKey` | (none) | Key for the Azure OpenAI resource |
-| `AzureOpenAI__ChatDeployment` | `gpt-4o-mini` | Chat deployment name |
+| `AzureOpenAI__ChatDeployment` | `gpt-4.1-mini` | Chat deployment name |
 | `AzureOpenAI__EmbeddingDeployment` | `text-embedding-3-small` | Embedding deployment name |
 | `AzureOpenAI__EmbeddingDimensions` | `1536` | Must match the embedding deployment's output size |
 | `AfterAction__AutoIngest` | `false` | Build the database from the bundled corpus when none exists |

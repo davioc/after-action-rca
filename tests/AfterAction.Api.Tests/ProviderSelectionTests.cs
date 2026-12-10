@@ -28,7 +28,7 @@ public sealed class ProviderSelectionTests
         Assert.Equal("text-embedding-3-small", embeddings.ModelName); // default deployment
         Assert.Equal(1536, embeddings.Dimensions); // default dimensions
         Assert.Equal("azure-openai", chat.ProviderName);
-        Assert.Equal("gpt-4o-mini", chat.ModelName); // default deployment
+        Assert.Equal("gpt-4.1-mini", chat.ModelName); // default deployment
     }
 
     [Fact]

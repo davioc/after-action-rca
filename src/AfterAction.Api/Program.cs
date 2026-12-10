@@ -28,7 +28,7 @@ var builder = WebApplication.CreateBuilder(args);
 var azureEndpoint = builder.Configuration["AzureOpenAI:Endpoint"];
 var azureApiKey = builder.Configuration["AzureOpenAI:ApiKey"];
 var embeddingDeployment = builder.Configuration["AzureOpenAI:EmbeddingDeployment"] ?? "text-embedding-3-small";
-var chatDeployment = builder.Configuration["AzureOpenAI:ChatDeployment"] ?? "gpt-4o-mini";
+var chatDeployment = builder.Configuration["AzureOpenAI:ChatDeployment"] ?? "gpt-4.1-mini";
 var embeddingDimensions =
     int.TryParse(builder.Configuration["AzureOpenAI:EmbeddingDimensions"], out var dimensions) && dimensions > 0
         ? dimensions
