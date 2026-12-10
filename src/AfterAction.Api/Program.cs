@@ -1,4 +1,5 @@
 using AfterAction.Api.Contracts;
+using AfterAction.Core.Ask;
 using AfterAction.Core.Embeddings;
 using AfterAction.Core.Ingest;
 using AfterAction.Core.Retrieval;
@@ -29,9 +30,38 @@ builder.Services.AddSingleton(sp => new SqliteSectionStore(
         ?? CliPaths.ResolveDatabasePath(corpusArg: null, dbArg: null)));
 builder.Services.AddSingleton<SectionSearch>();
 
+// Phase 3: the offline mock keeps grounded-ask tests hermetic; Phase 4 swaps
+// in Azure OpenAI behind the same interface.
+builder.Services.AddSingleton<IChatProvider>(_ => new MockChatProvider());
+builder.Services.AddSingleton<GroundedAskService>();
+
 var app = builder.Build();
 
-app.MapGet("/", () => "AfterAction - retrieval-augmented RCA agent. Search and ask endpoints land in Phase 2-3.");
+app.MapGet("/", () => "AfterAction - retrieval-augmented RCA agent. Try POST /api/v1/search and POST /api/v1/ask.");
+
+app.MapPost("/api/v1/ask", async (AskRequest request, GroundedAskService ask, CancellationToken cancellationToken) =>
+{
+    if (string.IsNullOrWhiteSpace(request.Question))
+    {
+        return Results.BadRequest(new { error = "question is required" });
+    }
+
+    var topK = Math.Clamp(request.TopK ?? 5, 1, 50);
+    var result = await ask.AskAsync(request.Question, topK, cancellationToken);
+
+    return Results.Ok(new AskResponse(
+        result.Question,
+        result.Answer,
+        result.Sources.Select(source => new AskSourceDto(
+            source.Rank,
+            source.FilePath,
+            source.Title,
+            source.Heading,
+            source.Date,
+            source.Excerpt)).ToList(),
+        result.Provider,
+        result.Model));
+});
 
 app.MapPost("/api/v1/search", async (SearchRequest request, SectionSearch search, CancellationToken cancellationToken) =>
 {

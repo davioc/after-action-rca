@@ -3,8 +3,9 @@
 A .NET 8 minimal-API agent that answers incident questions from your past postmortems
 and runbooks, with citations — retrieval-augmented and Azure-native.
 
-**Status:** Phase 2 — retrieval live. Ingest, embedding, and `POST /api/v1/search`
-work over the sample corpus; grounded answers (`/api/v1/ask`) land in Phase 3.
+**Status:** Phase 3 — grounded ask live. Ingest, embedding, search, and
+`POST /api/v1/ask` work over the sample corpus; the offline mock chat provider
+stands in for Azure OpenAI until Phase 4.
 
 ## What it does
 
@@ -59,6 +60,23 @@ Embeddings currently come from a deterministic local stub (hashed bag-of-words,
 SHA-256 based) so tests stay offline and results reproducible; Phase 4 swaps in
 Azure OpenAI — or Azure AI Search — behind the same `IEmbeddingProvider` /
 `SectionSearch` shapes.
+
+## Ask
+
+`POST /api/v1/ask` retrieves the top-k sections for a question, then answers
+through a chat provider with the retrieved context and cites its sources:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:5000/api/v1/ask `
+  -ContentType "application/json" -Body '{"question":"what caused the pool exhaustion?","topK":3}'
+```
+
+The response carries the `answer`, the `sources` it was grounded in, and the
+provider/model that produced it. When retrieval finds nothing, the endpoint
+returns an explicit "no relevant context" answer without calling a provider —
+the service never answers ungrounded. Tests run against a deterministic offline
+mock chat provider; Phase 4 swaps in Azure OpenAI behind the same
+`IChatProvider` interface.
 
 ## Roadmap
 
