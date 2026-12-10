@@ -16,7 +16,7 @@ az group create --name afteraction-rg --location eastus
 # Container Apps environment
 az provider register --namespace Microsoft.App --wait
 az provider register --namespace Microsoft.OperationalInsights --wait
-az managedenvironment create --resource-group afteraction-rg --name afteraction-env --environment afteraction-env
+az containerapp env create --resource-group afteraction-rg --name afteraction-env --location eastus
 
 # Azure OpenAI resource, then two model deployments
 az provider register --namespace Microsoft.CognitiveServices --wait
@@ -64,7 +64,7 @@ az containerapp create `
   --environment afteraction-env `
   --image ghcr.io/davioc/after-action-rca:latest `
   --target-port 8080 --ingress external `
-  --env AzureOpenAI__Endpoint="https://afteraction-openai.openai.azure.com/" `
+  --env-vars AzureOpenAI__Endpoint="https://afteraction-openai.openai.azure.com/" `
         AzureOpenAI__ApiKey="<from: az cognitiveservices account keys list --name afteraction-openai --resource-group afteraction-rg --query key1 -o tsv>" `
         AzureOpenAI__ChatDeployment="gpt-4o-mini" `
         AzureOpenAI__EmbeddingDeployment="text-embedding-3-small" `
