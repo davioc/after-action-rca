@@ -6,8 +6,8 @@ and runbooks, with citations — retrieval-augmented and Azure-native.
 **Status:** Phase 5 complete — polish pass. The grounded ask service is live at
 `afteraction.proudmeadow-31eb3141.eastus.azurecontainerapps.io` over the sample
 corpus, powered by Azure OpenAI (gpt-4.1-mini + text-embedding-3-small). The API
-now carries a per-IP rate limit, merged test coverage is 87%, and the docs
-match the shipped behavior; see [docs/deploy.md](docs/deploy.md).
+now carries a per-IP rate limit and request guards, merged test coverage is
+88%, and the docs match the shipped behavior; see [docs/deploy.md](docs/deploy.md).
 
 ## What it does
 
@@ -95,14 +95,19 @@ Counting is per replica — with multiple Container Apps replicas the effective
 limit scales with the replica count. It is a runaway-client guard, not a
 distributed quota.
 
+Both endpoints also enforce hard request guards that bound per-call cost
+regardless of traffic: request bodies are capped at 32 KB, and question/query
+text at 2,000 characters. Violations are rejected with `413`/`400` before any
+provider call, so an oversized or abusive request never reaches Azure OpenAI.
+
 ## Testing and coverage
 
 ```powershell
-dotnet test              # 77 hermetic tests; no network, no ambient env
+dotnet test              # 81 hermetic tests; no network, no ambient env
 pwsh tools/coverage.ps1  # merged line coverage across both test projects
 ```
 
-Merged line coverage is **87%** against an 80% target. Tests are hermetic by
+Merged line coverage is **88%** against an 80% target. Tests are hermetic by
 design: every test builds its own temp corpus and database, and the offline
 stub/mock providers keep runs deterministic and network-free. `tools/coverage.ps1`
 merges the per-project coverage reports so code exercised by both suites is

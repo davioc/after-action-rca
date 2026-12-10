@@ -1,5 +1,6 @@
 using AfterAction.Api.Contracts;
 using AfterAction.Api.RateLimiting;
+using AfterAction.Api.RequestGuards;
 using AfterAction.Core.Ask;
 using AfterAction.Core.Embeddings;
 using AfterAction.Core.Ingest;
@@ -22,6 +23,12 @@ if (args.Length > 0)
 }
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Hard request guard: keep Kestrel from buffering multi-megabyte bodies on the
+// public endpoints. The middleware below enforces the same cap under
+// WebApplicationFactory, where TestServer does not run Kestrel limits.
+builder.WebHost.ConfigureKestrel(options =>
+    options.Limits.MaxRequestBodySize = RequestLimits.MaxRequestBodyBytes);
 
 // Phase 4: use Azure OpenAI when configured; otherwise fall back to the
 // deterministic stub embeddings and offline mock chat so local runs and tests
@@ -83,6 +90,10 @@ app.UseMiddleware<RateLimiterMiddleware>(
     TimeSpan.FromSeconds(rateLimitWindowSeconds),
     TimeProvider.System);
 
+// Reject oversized bodies before they are read; oversized text is rejected
+// per-endpoint below, before any provider call.
+app.UseMiddleware<RequestBodyLimitMiddleware>(RequestLimits.MaxRequestBodyBytes);
+
 app.MapGet("/", () => "AfterAction - retrieval-augmented RCA agent. Try POST /api/v1/search and POST /api/v1/ask.");
 
 app.MapPost("/api/v1/ask", async (AskRequest request, GroundedAskService ask, CancellationToken cancellationToken) =>
@@ -90,6 +101,11 @@ app.MapPost("/api/v1/ask", async (AskRequest request, GroundedAskService ask, Ca
     if (string.IsNullOrWhiteSpace(request.Question))
     {
         return Results.BadRequest(new { error = "question is required" });
+    }
+
+    if (request.Question.Length > RequestLimits.MaxTextLength)
+    {
+        return Results.BadRequest(new { error = $"question exceeds {RequestLimits.MaxTextLength} characters" });
     }
 
     var topK = Math.Clamp(request.TopK ?? 5, 1, 50);
@@ -114,6 +130,11 @@ app.MapPost("/api/v1/search", async (SearchRequest request, SectionSearch search
     if (string.IsNullOrWhiteSpace(request.Query))
     {
         return Results.BadRequest(new { error = "query is required" });
+    }
+
+    if (request.Query.Length > RequestLimits.MaxTextLength)
+    {
+        return Results.BadRequest(new { error = $"query exceeds {RequestLimits.MaxTextLength} characters" });
     }
 
     var topK = Math.Clamp(request.TopK ?? 5, 1, 50);
