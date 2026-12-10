@@ -124,7 +124,7 @@ counted once.
 | 3 | Grounded ask endpoint (`POST /api/v1/ask`) |
 | 4 | Azure public deploy |
 | 5 | Polish: rate limiting, coverage, docs |
-| 6 | Portfolio release v1.0.0 |
+| 6 | Release v1.0.0 |
 
 ## License
 
