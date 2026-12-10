@@ -4,8 +4,9 @@ namespace AfterAction.Core.Ingest;
 
 /// <summary>
 /// The `afteraction embed` CLI verb: embeds every stored section that lacks a
-/// vector (or all of them with --force) using the configured provider. The
-/// deterministic stub is the only provider until Phase 4 adds Azure OpenAI.
+/// vector (or all of them with --force). The CLI stays on the deterministic
+/// stub so the verb works offline; the web host swaps in Azure OpenAI via
+/// configuration (Phase 4).
 /// </summary>
 public static class EmbedCli
 {
@@ -39,7 +40,8 @@ public static class EmbedCli
 
         using var store = new SqliteSectionStore(dbPath);
 
-        // Phase 4 swaps this for an Azure OpenAI provider behind IEmbeddingProvider.
+        // The CLI verb stays on the stub so it works offline; the web host
+        // resolves IEmbeddingProvider from configuration instead.
         var provider = new StubEmbeddingProvider();
 
         var embedded = await EmbeddingRunner.EmbedMissingAsync(store, provider, force);
