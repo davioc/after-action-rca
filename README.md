@@ -1,13 +1,14 @@
 # AfterAction
 
 A .NET 8 minimal-API agent that answers incident questions from your past postmortems
-and runbooks, with citations — retrieval-augmented and Azure-native.
+and runbooks, with citations. It is retrieval-augmented and Azure-native.
 
-**Status:** Phase 5 complete — polish pass. The grounded ask service is live at
+**Status:** v1.0.0 — first public release. The grounded ask service is live at
 `afteraction.proudmeadow-31eb3141.eastus.azurecontainerapps.io` over the sample
 corpus, powered by Azure OpenAI (gpt-4.1-mini + text-embedding-3-small). The API
-now carries a per-IP rate limit and request guards, merged test coverage is
-88%, and the docs match the shipped behavior; see [docs/deploy.md](docs/deploy.md).
+carries a per-IP rate limit and request guards, merged test coverage is 88%,
+and what shipped is documented in [CHANGELOG.md](CHANGELOG.md); deployment
+steps live in [docs/deploy.md](docs/deploy.md).
 
 ## What it does
 
@@ -21,7 +22,7 @@ raw-log analysis lives in a separate project.
 - C# / .NET 8 LTS, minimal APIs, xUnit
 - SQLite vector store with cosine similarity (Azure AI Search later, behind the same interface)
 - Embeddings and chat via provider interfaces: deterministic offline stubs for
-  tests and local runs, Azure OpenAI in production — selected by configuration
+  tests and local runs, Azure OpenAI in production, selected by configuration
 - GitHub Actions CI; deployed to Azure Container Apps
 
 ## Repository layout
@@ -63,7 +64,7 @@ Invoke-RestMethod -Method Post -Uri http://localhost:5000/api/v1/search `
 Embeddings come from an `IEmbeddingProvider`: a deterministic local stub
 (hashed bag-of-words, SHA-256 based) keeps tests offline and results
 reproducible, while Azure OpenAI (text-embedding-3-small) serves production
-traffic. The host picks the provider from configuration alone — setting
+traffic. The host picks the provider from configuration alone. Setting
 `AzureOpenAI__Endpoint` and `AzureOpenAI__ApiKey` switches the whole pipeline
 over with no code change.
 
@@ -79,8 +80,8 @@ Invoke-RestMethod -Method Post -Uri http://localhost:5000/api/v1/ask `
 
 The response carries the `answer`, the `sources` it was grounded in, and the
 provider/model that produced it. When retrieval finds nothing, the endpoint
-returns an explicit "no relevant context" answer without calling a provider —
-the service never answers ungrounded. Tests run against a deterministic offline
+returns an explicit "no relevant context" answer without calling a provider.
+The service never answers ungrounded. Tests run against a deterministic offline
 mock chat provider; production runs on Azure OpenAI (gpt-4.1-mini) behind the
 same `IChatProvider` interface.
 
@@ -91,7 +92,7 @@ same `IChatProvider` interface.
 with a `Retry-After` header and a `retryAfterSeconds` field; the root page is
 exempt. Configure with `AfterAction:RateLimit:PermitLimit` and
 `AfterAction:RateLimit:WindowSeconds` (set the permit limit to `0` to disable).
-Counting is per replica — with multiple Container Apps replicas the effective
+Counting is per replica. With multiple Container Apps replicas, the effective
 limit scales with the replica count. It is a runaway-client guard, not a
 distributed quota.
 
@@ -127,4 +128,4 @@ counted once.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

@@ -1,0 +1,39 @@
+# Changelog
+
+All notable changes to AfterAction are documented in this file. The format
+follows Keep a Changelog, and this project adheres to semantic versioning.
+
+## [1.0.0] - 2026-12-10
+
+First public release. AfterAction ingests postmortems, runbooks, and incident
+notes, then answers incident questions with grounded, cited answers.
+
+### Features
+
+- **Knowledge ingestion.** A CLI ingests markdown postmortems, runbooks, and
+  incident notes, splits them into citable sections, and stores them in a
+  local SQLite database. A 14-document sample corpus ships with the project.
+- **Semantic search.** `POST /api/v1/search` returns the most relevant
+  sections for a query, with document titles and citations.
+- **Grounded answers.** `POST /api/v1/ask` answers incident questions using
+  only retrieved sections and always returns its sources. When nothing
+  relevant is found, it says so instead of guessing.
+- **Offline or Azure, by configuration.** Runs fully offline with deterministic
+  stub providers for local development and tests, or switches to Azure OpenAI
+  (gpt-4.1-mini + text-embedding-3-small) through configuration alone. No
+  code changes.
+- **Public deployment.** Deployable to Azure Container Apps with
+  scale-to-zero; the bundled corpus re-ingests automatically on cold start.
+- **Bounded cost under abuse.** Per-IP rate limiting on the API, a 32 KB
+  request-body cap, and a 2,000-character question/query cap. Oversized or
+  abusive requests are rejected before any model call.
+- **Quality gates.** 81 hermetic tests (no network required), GitHub Actions
+  CI, and a cross-project coverage report at 88% line coverage.
+
+### Fixes
+
+- None. This is the first release.
+
+### Breaking changes
+
+- None. This is the first release.
