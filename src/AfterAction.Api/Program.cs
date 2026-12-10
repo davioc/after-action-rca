@@ -22,18 +22,53 @@ if (args.Length > 0)
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Phase 2: the deterministic stub keeps search offline and reproducible;
-// Phase 4 swaps in Azure OpenAI behind the same interface.
-builder.Services.AddSingleton<IEmbeddingProvider>(_ => new StubEmbeddingProvider());
+// Phase 4: use Azure OpenAI when configured; otherwise fall back to the
+// deterministic stub embeddings and offline mock chat so local runs and tests
+// stay hermetic. Container Apps inject these as AzureOpenAI__* env vars.
+var azureEndpoint = builder.Configuration["AzureOpenAI:Endpoint"];
+var azureApiKey = builder.Configuration["AzureOpenAI:ApiKey"];
+var embeddingDeployment = builder.Configuration["AzureOpenAI:EmbeddingDeployment"] ?? "text-embedding-3-small";
+var chatDeployment = builder.Configuration["AzureOpenAI:ChatDeployment"] ?? "gpt-4o-mini";
+var embeddingDimensions =
+    int.TryParse(builder.Configuration["AzureOpenAI:EmbeddingDimensions"], out var dimensions) && dimensions > 0
+        ? dimensions
+        : 1536;
+
+IEmbeddingProvider embeddingProvider;
+IChatProvider chatProvider;
+if (!string.IsNullOrWhiteSpace(azureEndpoint) && !string.IsNullOrWhiteSpace(azureApiKey))
+{
+    embeddingProvider = new AzureOpenAiEmbeddingProvider(azureEndpoint, azureApiKey, embeddingDeployment, embeddingDimensions);
+    chatProvider = new AzureOpenAiChatProvider(azureEndpoint, azureApiKey, chatDeployment);
+}
+else
+{
+    embeddingProvider = new StubEmbeddingProvider();
+    chatProvider = new MockChatProvider();
+}
+
+builder.Services.AddSingleton(embeddingProvider);
+builder.Services.AddSingleton(chatProvider);
 builder.Services.AddSingleton(sp => new SqliteSectionStore(
     sp.GetRequiredService<IConfiguration>()["AfterAction:DbPath"]
         ?? CliPaths.ResolveDatabasePath(corpusArg: null, dbArg: null)));
 builder.Services.AddSingleton<SectionSearch>();
-
-// Phase 3: the offline mock keeps grounded-ask tests hermetic; Phase 4 swaps
-// in Azure OpenAI behind the same interface.
-builder.Services.AddSingleton<IChatProvider>(_ => new MockChatProvider());
 builder.Services.AddSingleton<GroundedAskService>();
+
+// Container Apps has an ephemeral filesystem. When AutoIngest is on, build the
+// database from the corpus shipped in the image before accepting traffic, so a
+// cold start is self-healing. Opt-in: tests and local runs keep their own db.
+if (builder.Configuration.GetValue<bool>("AfterAction:AutoIngest"))
+{
+    var dbPath = builder.Configuration["AfterAction:DbPath"] ?? CliPaths.ResolveDatabasePath(corpusArg: null, dbArg: null);
+    if (!File.Exists(dbPath))
+    {
+        var corpus = CliPaths.ResolveCorpusDirectory(corpusArg: null);
+        using var ingestStore = new SqliteSectionStore(dbPath);
+        IngestRunner.IngestDirectory(corpus, ingestStore);
+        EmbeddingRunner.EmbedMissingAsync(ingestStore, embeddingProvider).GetAwaiter().GetResult();
+    }
+}
 
 var app = builder.Build();
 

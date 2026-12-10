@@ -1,0 +1,10 @@
+.git
+.github
+.strata
+notes
+tests
+docs
+**/bin
+**/obj
+data/*.db
+*.sln

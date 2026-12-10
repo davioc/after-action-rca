@@ -3,9 +3,10 @@
 A .NET 8 minimal-API agent that answers incident questions from your past postmortems
 and runbooks, with citations — retrieval-augmented and Azure-native.
 
-**Status:** Phase 3 — grounded ask live. Ingest, embedding, search, and
-`POST /api/v1/ask` work over the sample corpus; the offline mock chat provider
-stands in for Azure OpenAI until Phase 4.
+**Status:** Phase 4 — Azure-ready. Grounded ask is live over the sample corpus;
+Azure OpenAI providers sit behind the same interfaces and switch on via
+configuration, with a Dockerfile and [docs/deploy.md](docs/deploy.md) for
+Container Apps deployment.
 
 ## What it does
 
