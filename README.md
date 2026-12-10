@@ -3,11 +3,11 @@
 A .NET 8 minimal-API agent that answers incident questions from your past postmortems
 and runbooks, with citations — retrieval-augmented and Azure-native.
 
-**Status:** Phase 4 complete — deployed to Azure. Grounded ask is live at
+**Status:** Phase 5 complete — polish pass. The grounded ask service is live at
 `afteraction.proudmeadow-31eb3141.eastus.azurecontainerapps.io` over the sample
-corpus, powered by Azure OpenAI (gpt-4.1-mini + text-embedding-3-small). The
-Azure providers sit behind the same interfaces and switch on via configuration
-alone; see [docs/deploy.md](docs/deploy.md).
+corpus, powered by Azure OpenAI (gpt-4.1-mini + text-embedding-3-small). The API
+now carries a per-IP rate limit, merged test coverage is 87%, and the docs
+match the shipped behavior; see [docs/deploy.md](docs/deploy.md).
 
 ## What it does
 
@@ -20,8 +20,9 @@ raw-log analysis lives in a separate project.
 
 - C# / .NET 8 LTS, minimal APIs, xUnit
 - SQLite vector store with cosine similarity (Azure AI Search later, behind the same interface)
-- Embeddings via a provider interface: deterministic local stub first, Azure OpenAI later
-- GitHub Actions CI; Azure deployment in Phase 4
+- Embeddings and chat via provider interfaces: deterministic offline stubs for
+  tests and local runs, Azure OpenAI in production — selected by configuration
+- GitHub Actions CI; deployed to Azure Container Apps
 
 ## Repository layout
 
@@ -34,6 +35,7 @@ tests/AfterAction.Core.Tests/
 tests/AfterAction.Api.Tests/
 data/postmortems/              # sample markdown corpus, committed
 docs/                          # deploy notes and ADRs
+tools/coverage.ps1             # merged cross-project coverage report
 .github/workflows/ci.yml
 ```
 
@@ -58,10 +60,12 @@ Invoke-RestMethod -Method Post -Uri http://localhost:5000/api/v1/search `
   -ContentType "application/json" -Body '{"query":"pool exhaustion","topK":3}'
 ```
 
-Embeddings currently come from a deterministic local stub (hashed bag-of-words,
-SHA-256 based) so tests stay offline and results reproducible; Phase 4 swaps in
-Azure OpenAI — or Azure AI Search — behind the same `IEmbeddingProvider` /
-`SectionSearch` shapes.
+Embeddings come from an `IEmbeddingProvider`: a deterministic local stub
+(hashed bag-of-words, SHA-256 based) keeps tests offline and results
+reproducible, while Azure OpenAI (text-embedding-3-small) serves production
+traffic. The host picks the provider from configuration alone — setting
+`AzureOpenAI__Endpoint` and `AzureOpenAI__ApiKey` switches the whole pipeline
+over with no code change.
 
 ## Ask
 
@@ -77,8 +81,32 @@ The response carries the `answer`, the `sources` it was grounded in, and the
 provider/model that produced it. When retrieval finds nothing, the endpoint
 returns an explicit "no relevant context" answer without calling a provider —
 the service never answers ungrounded. Tests run against a deterministic offline
-mock chat provider; Phase 4 swaps in Azure OpenAI behind the same
-`IChatProvider` interface.
+mock chat provider; production runs on Azure OpenAI (gpt-4.1-mini) behind the
+same `IChatProvider` interface.
+
+## Rate limiting
+
+`/api/v1/*` endpoints are rate-limited per client IP with a fixed window:
+**60 requests per minute** by default. Over the limit, the API answers `429`
+with a `Retry-After` header and a `retryAfterSeconds` field; the root page is
+exempt. Configure with `AfterAction:RateLimit:PermitLimit` and
+`AfterAction:RateLimit:WindowSeconds` (set the permit limit to `0` to disable).
+Counting is per replica — with multiple Container Apps replicas the effective
+limit scales with the replica count. It is a runaway-client guard, not a
+distributed quota.
+
+## Testing and coverage
+
+```powershell
+dotnet test              # 77 hermetic tests; no network, no ambient env
+pwsh tools/coverage.ps1  # merged line coverage across both test projects
+```
+
+Merged line coverage is **87%** against an 80% target. Tests are hermetic by
+design: every test builds its own temp corpus and database, and the offline
+stub/mock providers keep runs deterministic and network-free. `tools/coverage.ps1`
+merges the per-project coverage reports so code exercised by both suites is
+counted once.
 
 ## Roadmap
 
