@@ -7,8 +7,9 @@ and runbooks, with citations. It is retrieval-augmented and Azure-native.
 `afteraction.proudmeadow-31eb3141.eastus.azurecontainerapps.io` over the sample
 corpus, powered by Azure OpenAI (gpt-4.1-mini + text-embedding-3-small). The API
 carries a per-IP rate limit and request guards, merged test coverage is 88%,
-and what shipped is documented in [CHANGELOG.md](CHANGELOG.md); deployment
-steps live in [docs/deploy.md](docs/deploy.md).
+and what shipped along with the development roadmap is documented in
+[CHANGELOG.md](CHANGELOG.md); deployment steps live in
+[docs/deploy.md](docs/deploy.md).
 
 ## What it does
 
@@ -113,18 +114,6 @@ design: every test builds its own temp corpus and database, and the offline
 stub/mock providers keep runs deterministic and network-free. `tools/coverage.ps1`
 merges the per-project coverage reports so code exercised by both suites is
 counted once.
-
-## Roadmap
-
-| Phase | Deliverable |
-|-------|-------------|
-| 0 | Scaffold + CI green |
-| 1 | Ingest + chunk CLI over `data/postmortems` |
-| 2 | Embed + top-k search (`POST /api/v1/search`) |
-| 3 | Grounded ask endpoint (`POST /api/v1/ask`) |
-| 4 | Azure public deploy |
-| 5 | Polish: rate limiting, coverage, docs |
-| 6 | Release v1.0.0 |
 
 ## License
 

@@ -37,3 +37,17 @@ notes, then answers incident questions with grounded, cited answers.
 ### Breaking changes
 
 - None. This is the first release.
+
+### Development roadmap
+
+The development that produced this release followed this roadmap, now complete:
+
+| Phase | Deliverable |
+|-------|-------------|
+| 0 | Scaffold + CI green |
+| 1 | Ingest + chunk CLI over `data/postmortems` |
+| 2 | Embed + top-k search (`POST /api/v1/search`) |
+| 3 | Grounded ask endpoint (`POST /api/v1/ask`) |
+| 4 | Azure public deploy |
+| 5 | Polish: rate limiting, coverage, docs |
+| 6 | Release v1.0.0 |
