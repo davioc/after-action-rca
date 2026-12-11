@@ -17,7 +17,9 @@ and what shipped along with the development roadmap is documented in
 AfterAction ingests markdown postmortems, runbooks, and incident notes, splits them
 into sections, embeds them, and answers incident questions with grounded, cited
 answers. It covers the "search what is already known" half of incident triage;
-raw-log analysis lives in a separate project.
+raw-log analysis lives in the companion project
+[incident-triage-engine](https://github.com/davioc/incident-triage-engine), with a
+live demo on Render: [incident-triage-engine demo](https://incident-triage-engine-cb9m.onrender.com/).
 
 ## Stack
 
@@ -106,7 +108,7 @@ provider call, so an oversized or abusive request never reaches Azure OpenAI.
 ## Testing and coverage
 
 ```powershell
-dotnet test              # 81 hermetic tests; no network, no ambient env
+dotnet test              # 82 hermetic tests; no network, no ambient env
 pwsh tools/coverage.ps1  # merged line coverage across both test projects
 ```
 
