@@ -3,6 +3,15 @@
 All notable changes to AfterAction are documented in this file. The format
 follows Keep a Changelog, and this project adheres to semantic versioning.
 
+## [Unreleased]
+
+### Features
+
+- **Root landing page.** `GET /` now serves a self-contained HTML page with a
+  project overview, copy-pasteable curl examples for both endpoints, a link to
+  the companion incident-triage-engine demo, and a cold-start note explaining
+  the wake-up delay and hosting.
+
 ## [1.0.0] - 2026-12-10
 
 First public release. AfterAction ingests postmortems, runbooks, and incident
