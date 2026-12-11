@@ -8,7 +8,8 @@ and runbooks, with citations. It is retrieval-augmented and Azure-native.
 corpus, powered by Azure OpenAI (gpt-4.1-mini + text-embedding-3-small). The API
 carries a per-IP rate limit and request guards, merged test coverage is 88%,
 and what shipped along with the development roadmap is documented in
-[CHANGELOG.md](CHANGELOG.md); deployment steps live in
+[CHANGELOG.md](CHANGELOG.md), the planned roadmap lives in
+[ROADMAP.md](ROADMAP.md), and deployment steps live in
 [docs/deploy.md](docs/deploy.md).
 
 ## What it does
