@@ -1,3 +1,4 @@
+using AfterAction.Api;
 using AfterAction.Api.Contracts;
 using AfterAction.Api.RateLimiting;
 using AfterAction.Api.RequestGuards;
@@ -94,7 +95,7 @@ app.UseMiddleware<RateLimiterMiddleware>(
 // per-endpoint below, before any provider call.
 app.UseMiddleware<RequestBodyLimitMiddleware>(RequestLimits.MaxRequestBodyBytes);
 
-app.MapGet("/", () => "AfterAction - retrieval-augmented RCA agent. Try POST /api/v1/search and POST /api/v1/ask.");
+app.MapGet("/", () => Results.Content(LandingPage.Html, "text/html"));
 
 app.MapPost("/api/v1/ask", async (AskRequest request, GroundedAskService ask, CancellationToken cancellationToken) =>
 {
