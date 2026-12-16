@@ -3,7 +3,7 @@
 All notable changes to AfterAction are documented in this file. The format
 follows Keep a Changelog, and this project adheres to semantic versioning.
 
-## [Unreleased]
+## [1.1.0] - 2026-12-15
 
 ### Features
 
