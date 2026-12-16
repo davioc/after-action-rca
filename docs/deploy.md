@@ -107,6 +107,8 @@ swap from the offline stub/mock happened purely through configuration.
 | `AfterAction__DbPath` | resolved | Override the SQLite database location |
 | `AfterAction__RateLimit__PermitLimit` | `60` | Requests allowed per client IP per window on `/api/v1/*`; `0` disables limiting |
 | `AfterAction__RateLimit__WindowSeconds` | `60` | Length of the fixed rate-limit window |
+| `AfterAction__IngestSecret` | (none) | Shared secret for `POST /api/v1/ingest`; the endpoint answers `503` until set |
+| `AfterAction__IngestReplayWindowSeconds` | `300` | Clock skew allowed on ingest request timestamps |
 
 ## Known trade-offs (documented, not bugs)
 
@@ -115,6 +117,9 @@ swap from the offline stub/mock happened purely through configuration.
 - **Azure AI Search is not in v1.** The roadmap lists it, but SQLite + cosine
   already satisfies the retrieval contract behind `SectionSearch`; swapping in
   Azure AI Search is a store-level change when corpus size demands it.
+- **Ephemeral ingest data.** Documents added through the HMAC ingest bridge
+  vanish on container restart until persistent corpus storage lands (roadmap
+  phase 9); re-ingest them or wait for phase 9.
 - **Per-replica rate limiting.** The fixed-window limiter counts per replica,
   so with multiple Container Apps replicas the effective limit scales with the
   replica count. It is a runaway-client guard at v1 scale; a distributed
