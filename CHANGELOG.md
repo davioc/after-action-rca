@@ -7,6 +7,11 @@ follows Keep a Changelog, and this project adheres to semantic versioning.
 
 ### Features
 
+- **Eval harness.** `tools/AfterAction.Eval` scores retrieval and grounded ask
+  against a golden question set on four metrics: recall@k, citation accuracy,
+  faithfulness to retrieved excerpts, and refusal correctness. Offline runs are
+  hermetic and gate CI; `--live <url>` runs the same scorer against a deployed
+  service as a report.
 - **Root landing page.** `GET /` now serves a self-contained HTML page with a
   project overview, copy-pasteable curl examples for both endpoints, a link to
   the companion incident-triage-engine demo, and a cold-start note explaining
