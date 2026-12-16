@@ -3,6 +3,19 @@
 All notable changes to AfterAction are documented in this file. The format
 follows Keep a Changelog, and this project adheres to semantic versioning.
 
+## [1.2.0] - 2026-12-15
+
+### Features
+
+- **HMAC ingest bridge.** `POST /api/v1/ingest` accepts machine-to-machine
+  markdown ingest: every request signs its raw body with HMAC-SHA256 under a
+  shared secret and carries a Unix-seconds timestamp bounded by a replay
+  window, with 512 KB and 20-document payload caps and corpus-relative path
+  validation. Ingested sections are embedded immediately, so new documents are
+  searchable in the same call, and re-ingesting a path replaces its sections.
+  The endpoint answers 503 until `AfterAction:IngestSecret` is configured, and
+  ingested data is ephemeral until persistent corpus storage lands in phase 9.
+
 ## [1.1.0] - 2026-12-15
 
 ### Features

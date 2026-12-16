@@ -3,7 +3,7 @@
 A .NET 8 minimal-API agent that answers incident questions from your past postmortems
 and runbooks, with citations. It is retrieval-augmented and Azure-native.
 
-**Status:** v1.1.0. The grounded ask service is live at
+**Status:** v1.2.0. The grounded ask service is live at
 `afteraction.proudmeadow-31eb3141.eastus.azurecontainerapps.io` over the sample
 corpus, powered by Azure OpenAI (gpt-4.1-mini + text-embedding-3-small). The API
 carries a per-IP rate limit and request guards, merged test coverage is 88%,

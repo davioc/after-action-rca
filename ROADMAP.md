@@ -1,9 +1,9 @@
 # Roadmap
 
 Plan of record for AfterAction. Phases are numbered continuously from the
-original scaffold (phase 0). Phases 0 through 6 completed at v1.0.0 and phase 7
-at v1.1.0, recorded in [CHANGELOG.md](CHANGELOG.md). This file tracks what is
-planned next.
+original scaffold (phase 0). Phases 0 through 6 completed at v1.0.0, phase 7 at
+v1.1.0, and phase 8 at v1.2.0, recorded in [CHANGELOG.md](CHANGELOG.md). This
+file tracks what is planned next.
 
 ## Versioning policy
 
@@ -26,7 +26,6 @@ a staleness pass over the docs that quote the shipped state; the steps live in
 
 | Phase | Deliverable | Release |
 |-------|-------------|---------|
-| 8 | HMAC ingest bridge: authenticated machine-to-machine ingest endpoint with replay window and payload caps; the ephemeral-data caveat is documented until phase 9 lands | v1.2.0 |
 | 9 | Persistent corpus storage: Azure Files mount or Postgres so ingested documents survive cold starts | v1.3.0 |
 | 10 | MCP server mode: expose search and ask as Model Context Protocol tools | v1.4.0 |
 | 11 | Streaming answers: token-streamed `/ask` responses over server-sent events | v1.5.0 |
