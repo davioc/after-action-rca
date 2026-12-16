@@ -3,6 +3,19 @@
 All notable changes to AfterAction are documented in this file. The format
 follows Keep a Changelog, and this project adheres to semantic versioning.
 
+## [1.3.0] - 2026-12-16
+
+### Features
+
+- **Persistent corpus storage.** An Azure Files volume mount makes the SQLite
+  database durable, so the seeded corpus and every document added through the
+  ingest bridge survive cold starts, restarts, and redeploys. AutoIngest now
+  seeds an empty store rather than a missing file, so a mount left behind by a
+  crashed cold start still self-heals. `docs/deploy.md` section 5 documents the
+  share, the environment storage attachment, the YAML volume merge, and the
+  single-replica pin that keeps SQLite's single-writer discipline on a network
+  share.
+
 ## [1.2.0] - 2026-12-15
 
 ### Features

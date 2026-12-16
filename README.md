@@ -3,10 +3,10 @@
 A .NET 8 minimal-API agent that answers incident questions from your past postmortems
 and runbooks, with citations. It is retrieval-augmented and Azure-native.
 
-**Status:** v1.2.0. The grounded ask service is live at
+**Status:** v1.3.0. The grounded ask service is live at
 `afteraction.proudmeadow-31eb3141.eastus.azurecontainerapps.io` over the sample
 corpus, powered by Azure OpenAI (gpt-4.1-mini + text-embedding-3-small). The API
-carries a per-IP rate limit and request guards, merged test coverage is 88%,
+carries a per-IP rate limit and request guards, merged test coverage is 89%,
 and what shipped along with the development roadmap is documented in
 [CHANGELOG.md](CHANGELOG.md), the planned roadmap lives in
 [ROADMAP.md](ROADMAP.md), and deployment steps live in
@@ -147,11 +147,11 @@ provider call, so an oversized or abusive request never reaches Azure OpenAI.
 ## Testing and coverage
 
 ```powershell
-dotnet test              # 93 hermetic tests; no network, no ambient env
+dotnet test              # 95 hermetic tests; no network, no ambient env
 pwsh tools/coverage.ps1  # merged line coverage across both test projects
 ```
 
-Merged line coverage is **88%** against an 80% target. Tests are hermetic by
+Merged line coverage is **89%** against an 80% target. Tests are hermetic by
 design: every test builds its own temp corpus and database, and the offline
 stub/mock providers keep runs deterministic and network-free. `tools/coverage.ps1`
 merges the per-project coverage reports so code exercised by both suites is
