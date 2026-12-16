@@ -18,7 +18,9 @@ AfterAction follows semantic versioning with three components, MAJOR.MINOR.PATCH
 Each completed phase that ships a user-visible feature bumps MINOR and gets a
 git tag, a CHANGELOG entry, and a GitHub Release. Fix-only phases bump PATCH.
 Breaking phases bump MAJOR. The version lives in `Directory.Build.props` as the
-single source of truth and matches the latest git tag.
+single source of truth and matches the latest git tag. Every ceremony includes
+a staleness pass over the docs that quote the shipped state; the steps live in
+[docs/release-checklist.md](docs/release-checklist.md).
 
 ## Planned phases
 
