@@ -39,7 +39,9 @@ src/AfterAction.Api/           # minimal-API host and endpoints
 tests/AfterAction.Core.Tests/
 tests/AfterAction.Api.Tests/
 data/postmortems/              # sample markdown corpus, committed
+eval/golden-set.json           # golden question set for the eval harness
 docs/                          # deploy notes and ADRs
+tools/AfterAction.Eval/        # eval runner: offline CI gate + live report
 tools/coverage.ps1             # merged cross-project coverage report
 .github/workflows/ci.yml
 ```
@@ -117,6 +119,27 @@ design: every test builds its own temp corpus and database, and the offline
 stub/mock providers keep runs deterministic and network-free. `tools/coverage.ps1`
 merges the per-project coverage reports so code exercised by both suites is
 counted once.
+
+## Evals
+
+`tools/AfterAction.Eval` scores the pipeline against the golden question set in
+`eval/golden-set.json` on four metrics: retrieval recall@k, citation accuracy,
+faithfulness of the answer to the excerpts its sources supplied, and refusal
+correctness on out-of-corpus questions.
+
+```powershell
+dotnet run --project tools/AfterAction.Eval                  # offline: hermetic, gates on thresholds
+dotnet run --project tools/AfterAction.Eval -- --live <url>  # live: same set against a deployed API, report-only
+```
+
+Offline mode is the CI gate: stub embedder, an extractive offline provider, and
+a temp database keep it deterministic and network-free, and the run exits
+non-zero below the recall, citation, faithfulness, and refusal thresholds. Live
+mode applies the identical scorer to a deployed service and never gates CI.
+Refusal semantics differ by mode on purpose: offline gates the retrieval
+short-circuit against an empty store, while live accepts the model's
+content-level refusal, because retrieval over a populated store always returns
+some context and the model is what declines off-topic questions.
 
 ## License
 

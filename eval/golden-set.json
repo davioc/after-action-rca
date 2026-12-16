@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "topK": 5,
+  "cases": [
+    {
+      "id": "checkout-pool-cause",
+      "question": "What caused the checkout service database connection pool exhaustion?",
+      "expect": "grounded",
+      "expectedFiles": ["2026-04-17-checkout-db-pool-exhaustion.md"]
+    },
+    {
+      "id": "checkout-failed-count",
+      "question": "How many checkout requests failed during the April 2026 incident?",
+      "expect": "grounded",
+      "expectedFiles": ["2026-04-17-checkout-db-pool-exhaustion.md"]
+    },
+    {
+      "id": "checkout-duration",
+      "question": "How long did the checkout pool exhaustion incident last?",
+      "expect": "grounded",
+      "expectedFiles": ["2026-04-17-checkout-db-pool-exhaustion.md"]
+    },
+    {
+      "id": "checkout-paraphrase",
+      "question": "checkout got slow during a deploy because database connections were held too long",
+      "expect": "grounded",
+      "expectedFiles": ["2026-04-17-checkout-db-pool-exhaustion.md"]
+    },
+    {
+      "id": "checkout-action-items",
+      "question": "What action items came out of the checkout pool exhaustion postmortem?",
+      "expect": "grounded",
+      "expectedFiles": ["2026-04-17-checkout-db-pool-exhaustion.md"]
+    },
+    {
+      "id": "payments-duplicate-confirmations",
+      "question": "Why did customers receive duplicate payment confirmations in June?",
+      "expect": "grounded",
+      "expectedFiles": ["2026-06-02-payments-webhook-retry-storm.md"]
+    },
+    {
+      "id": "payments-replay-cap",
+      "question": "What throughput cap was added for webhook replay?",
+      "expect": "grounded",
+      "expectedFiles": ["2026-06-02-payments-webhook-retry-storm.md"]
+    },
+    {
+      "id": "payments-oncall-response",
+      "question": "What did on-call do to stop the webhook retry storm?",
+      "expect": "grounded",
+      "expectedFiles": ["2026-06-02-payments-webhook-retry-storm.md"]
+    },
+    {
+      "id": "payments-severity",
+      "question": "What was the severity of the payments webhook retry storm incident?",
+      "expect": "grounded",
+      "expectedFiles": ["2026-06-02-payments-webhook-retry-storm.md"]
+    },
+    {
+      "id": "refusal-kubernetes-eviction",
+      "question": "What caused the Kubernetes node eviction in staging?",
+      "expect": "refusal",
+      "expectedFiles": [],
+      "emptyStore": true
+    },
+    {
+      "id": "refusal-nginx-tuning",
+      "question": "How do I tune nginx worker processes on edge proxies?",
+      "expect": "refusal",
+      "expectedFiles": [],
+      "emptyStore": true
+    },
+    {
+      "id": "refusal-vpn-runbook",
+      "question": "Which runbook covers the VPN split tunnel issue?",
+      "expect": "refusal",
+      "expectedFiles": [],
+      "emptyStore": true
+    }
+  ]
+}
