@@ -68,18 +68,24 @@ builder.Services.AddSingleton(sp => new SqliteSectionStore(
 builder.Services.AddSingleton<SectionSearch>();
 builder.Services.AddSingleton<GroundedAskService>();
 
-// Container Apps has an ephemeral filesystem. When AutoIngest is on, build the
-// database from the corpus shipped in the image before accepting traffic, so a
-// cold start is self-healing. Opt-in: tests and local runs keep their own db.
+// Container Apps has an ephemeral filesystem by default. When AutoIngest is on,
+// seed the database from the corpus shipped in the image before accepting
+// traffic, so a cold start is self-healing. Seeding triggers on an empty store
+// rather than a missing file, so a persistent mount (see docs/deploy.md) left
+// behind by a crashed cold start still gets seeded. Opt-in: tests and local
+// runs keep their own db.
 if (builder.Configuration.GetValue<bool>("AfterAction:AutoIngest"))
 {
     var dbPath = builder.Configuration["AfterAction:DbPath"] ?? CliPaths.ResolveDatabasePath(corpusArg: null, dbArg: null);
-    if (!File.Exists(dbPath))
+    using var ingestStore = new SqliteSectionStore(dbPath);
+    if (ingestStore.Count() == 0)
     {
         var corpus = CliPaths.ResolveCorpusDirectory(corpusArg: null);
-        using var ingestStore = new SqliteSectionStore(dbPath);
-        IngestRunner.IngestDirectory(corpus, ingestStore);
-        EmbeddingRunner.EmbedMissingAsync(ingestStore, embeddingProvider).GetAwaiter().GetResult();
+        if (corpus is not null)
+        {
+            IngestRunner.IngestDirectory(corpus, ingestStore);
+            EmbeddingRunner.EmbedMissingAsync(ingestStore, embeddingProvider).GetAwaiter().GetResult();
+        }
     }
 }
 
