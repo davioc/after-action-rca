@@ -1,5 +1,7 @@
+using System.Text.Json;
 using AfterAction.Api;
 using AfterAction.Api.Contracts;
+using AfterAction.Api.IngestBridge;
 using AfterAction.Api.RateLimiting;
 using AfterAction.Api.RequestGuards;
 using AfterAction.Core.Ask;
@@ -26,10 +28,12 @@ if (args.Length > 0)
 var builder = WebApplication.CreateBuilder(args);
 
 // Hard request guard: keep Kestrel from buffering multi-megabyte bodies on the
-// public endpoints. The middleware below enforces the same cap under
-// WebApplicationFactory, where TestServer does not run Kestrel limits.
+// public endpoints. The cap leaves headroom for the ingest bridge's bulk
+// markdown; per-path middleware below enforces the small cap everywhere else,
+// including under WebApplicationFactory, where TestServer does not run
+// Kestrel limits.
 builder.WebHost.ConfigureKestrel(options =>
-    options.Limits.MaxRequestBodySize = RequestLimits.MaxRequestBodyBytes);
+    options.Limits.MaxRequestBodySize = RequestLimits.MaxIngestRequestBodyBytes);
 
 // Phase 4: use Azure OpenAI when configured; otherwise fall back to the
 // deterministic stub embeddings and offline mock chat so local runs and tests
@@ -93,7 +97,9 @@ app.UseMiddleware<RateLimiterMiddleware>(
 
 // Reject oversized bodies before they are read; oversized text is rejected
 // per-endpoint below, before any provider call.
-app.UseMiddleware<RequestBodyLimitMiddleware>(RequestLimits.MaxRequestBodyBytes);
+app.UseMiddleware<RequestBodyLimitMiddleware>(
+    RequestLimits.MaxRequestBodyBytes,
+    RequestLimits.MaxIngestRequestBodyBytes);
 
 app.MapGet("/", () => Results.Content(LandingPage.Html, "text/html"));
 
@@ -153,9 +159,127 @@ app.MapPost("/api/v1/search", async (SearchRequest request, SectionSearch search
             result.Excerpt)).ToList()));
 });
 
+// Phase 8: machine-to-machine ingest bridge. Disabled until a shared secret
+// is configured; every request signs its raw body with HMAC-SHA256 under that
+// secret and carries a Unix-seconds timestamp bounded by a replay window, so
+// captured requests expire instead of living forever.
+var ingestSecret = builder.Configuration["AfterAction:IngestSecret"];
+var ingestReplayWindowSeconds = builder.Configuration.GetValue("AfterAction:IngestReplayWindowSeconds", 300);
+
+app.MapPost("/api/v1/ingest", async (HttpContext context, SqliteSectionStore store, IEmbeddingProvider embeddings, CancellationToken cancellationToken) =>
+{
+    if (string.IsNullOrWhiteSpace(ingestSecret))
+    {
+        return Results.Json(
+            new { error = "ingest endpoint is disabled; configure AfterAction:IngestSecret" },
+            statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+
+    using var buffer = new MemoryStream();
+    await context.Request.Body.CopyToAsync(buffer, cancellationToken);
+    var body = buffer.ToArray();
+
+    if (body.Length > RequestLimits.MaxIngestRequestBodyBytes)
+    {
+        return Results.Json(
+            new { error = $"ingest body exceeds {RequestLimits.MaxIngestRequestBodyBytes} bytes" },
+            statusCode: StatusCodes.Status413PayloadTooLarge);
+    }
+
+    var outcome = HmacIngestVerifier.Verify(
+        ingestSecret,
+        context.Request.Headers[HmacIngestVerifier.SignatureHeader],
+        context.Request.Headers[HmacIngestVerifier.TimestampHeader],
+        body,
+        DateTimeOffset.UtcNow,
+        TimeSpan.FromSeconds(ingestReplayWindowSeconds));
+    if (outcome != IngestAuthOutcome.Ok)
+    {
+        return Results.Json(
+            new { error = DescribeIngestAuthFailure(outcome) },
+            statusCode: StatusCodes.Status401Unauthorized);
+    }
+
+    IngestRequest? request;
+    try
+    {
+        request = JsonSerializer.Deserialize<IngestRequest>(body, Program.WebJson);
+    }
+    catch (JsonException)
+    {
+        return Results.BadRequest(new { error = "request body is not valid JSON" });
+    }
+
+    var documents = request?.Documents ?? [];
+    if (documents.Count == 0)
+    {
+        return Results.BadRequest(new { error = "documents is required" });
+    }
+
+    if (documents.Count > RequestLimits.MaxIngestDocuments)
+    {
+        return Results.BadRequest(new { error = $"ingest accepts at most {RequestLimits.MaxIngestDocuments} documents per request" });
+    }
+
+    // Validate every document before writing any, so a bad path never leaves
+    // a half-applied request behind.
+    var prepared = new List<(string RelativePath, IReadOnlyList<SectionChunk> Chunks)>(documents.Count);
+    foreach (var document in documents)
+    {
+        if (string.IsNullOrWhiteSpace(document.Path) || string.IsNullOrWhiteSpace(document.Markdown))
+        {
+            return Results.BadRequest(new { error = "every document needs path and markdown" });
+        }
+
+        if (!TryNormalizeIngestPath(document.Path, out var relativePath))
+        {
+            return Results.BadRequest(new { error = $"invalid document path; expected a corpus-relative .md path, got '{document.Path}'" });
+        }
+
+        prepared.Add((relativePath, MarkdownChunker.ChunkFile(relativePath, document.Markdown)));
+    }
+
+    var sections = 0;
+    foreach (var (relativePath, chunks) in prepared)
+    {
+        store.ReplaceFileSections(relativePath, chunks);
+        sections += chunks.Count;
+    }
+
+    var embedded = await EmbeddingRunner.EmbedMissingAsync(store, embeddings, cancellationToken: cancellationToken);
+    return Results.Ok(new IngestResponse(documents.Count, sections, embedded));
+});
+
 app.Run();
 
 return 0;
 
+static string DescribeIngestAuthFailure(IngestAuthOutcome outcome) => outcome switch
+{
+    IngestAuthOutcome.MissingHeaders => $"missing {HmacIngestVerifier.SignatureHeader} or {HmacIngestVerifier.TimestampHeader}",
+    IngestAuthOutcome.BadTimestamp => $"{HmacIngestVerifier.TimestampHeader} is not Unix seconds",
+    IngestAuthOutcome.TimestampOutsideWindow => "timestamp is outside the replay window",
+    _ => "signature does not match",
+};
+
+static bool TryNormalizeIngestPath(string path, out string relativePath)
+{
+    var normalized = path.Replace('\\', '/');
+    relativePath = normalized;
+    if (normalized.StartsWith('/')
+        || Path.IsPathRooted(path)
+        || normalized.Split('/').Any(segment => segment == "..")
+        || !normalized.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
+    {
+        return false;
+    }
+
+    return true;
+}
+
 // Exposes Program to WebApplicationFactory<Program> in the test project.
-public partial class Program;
+public partial class Program
+{
+    /// <summary>Web-default JSON options (camelCase, case-insensitive) for ingest bodies.</summary>
+    internal static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
+}

@@ -13,4 +13,14 @@ public static class RequestLimits
 
     /// <summary>Maximum accepted request body size, in bytes.</summary>
     public const int MaxRequestBodyBytes = 32 * 1024;
+
+    /// <summary>
+    /// Maximum accepted ingest request body size, in bytes. Larger than the
+    /// public cap because postmortem markdown is bulkier than a question;
+    /// enforced per path by <see cref="RequestBodyLimitMiddleware"/>.
+    /// </summary>
+    public const int MaxIngestRequestBodyBytes = 512 * 1024;
+
+    /// <summary>Maximum documents accepted in a single ingest request.</summary>
+    public const int MaxIngestDocuments = 20;
 }
