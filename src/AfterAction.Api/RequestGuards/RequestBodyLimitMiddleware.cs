@@ -10,25 +10,35 @@ public sealed class RequestBodyLimitMiddleware
 {
     private readonly RequestDelegate _next;
     private readonly int _maxRequestBodyBytes;
+    private readonly int _maxIngestRequestBodyBytes;
 
-    public RequestBodyLimitMiddleware(RequestDelegate next, int maxRequestBodyBytes)
+    public RequestBodyLimitMiddleware(RequestDelegate next, int maxRequestBodyBytes, int maxIngestRequestBodyBytes)
     {
         _next = next;
         _maxRequestBodyBytes = maxRequestBodyBytes;
+        _maxIngestRequestBodyBytes = maxIngestRequestBodyBytes;
     }
 
     public async Task InvokeAsync(HttpContext context)
     {
-        if (context.Request.Path.StartsWithSegments("/api/v1")
-            && context.Request.ContentLength > _maxRequestBodyBytes)
+        if (context.Request.Path.StartsWithSegments("/api/v1"))
         {
-            context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
-            await context.Response.WriteAsJsonAsync(new
+            // The ingest bridge carries bulk markdown, so it gets its own
+            // larger cap; every other public endpoint keeps the small one.
+            var cap = context.Request.Path.StartsWithSegments("/api/v1/ingest")
+                ? _maxIngestRequestBodyBytes
+                : _maxRequestBodyBytes;
+
+            if (context.Request.ContentLength > cap)
             {
-                error = "request body too large",
-                maxRequestBodyBytes = _maxRequestBodyBytes,
-            });
-            return;
+                context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
+                await context.Response.WriteAsJsonAsync(new
+                {
+                    error = "request body too large",
+                    maxRequestBodyBytes = cap,
+                });
+                return;
+            }
         }
 
         await _next(context);

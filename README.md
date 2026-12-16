@@ -91,6 +91,42 @@ The service never answers ungrounded. Tests run against a deterministic offline
 mock chat provider; production runs on Azure OpenAI (gpt-4.1-mini) behind the
 same `IChatProvider` interface.
 
+## Ingest bridge
+
+`POST /api/v1/ingest` is the machine-to-machine endpoint for adding markdown
+documents to a running service. It is disabled by default and answers `503`
+until a shared secret is configured with `AfterAction:IngestSecret` (env var
+`AfterAction__IngestSecret`). Each request signs its raw body with
+HMAC-SHA256 under that secret and carries a Unix-seconds timestamp:
+
+- `X-AfterAction-Signature`: lowercase hex HMAC-SHA256 of `{timestamp}.{body}`
+- `X-AfterAction-Timestamp`: Unix seconds, bounded by the replay window
+  (`AfterAction:IngestReplayWindowSeconds`, default 300) in both directions
+
+Signature comparison is constant-time. Missing headers, out-of-window
+timestamps, and mismatched signatures are all rejected with `401`. Bodies are
+capped at 512 KB with at most 20 documents per request (`413`/`400` otherwise).
+Paths must be corpus-relative `.md` paths; rooted paths and `..` segments are
+rejected. Every document is validated before any write, and ingested sections
+are embedded immediately, so new documents are searchable within the same call.
+Re-ingesting a path replaces that file's sections, which makes replays
+idempotent:
+
+```powershell
+$body = '{"documents":[{"path":"notes/incident-x.md","markdown":"# Incident X\n\n## Summary\n\n..."}]}'
+$secret = $env:AfterAction__IngestSecret
+$ts = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds().ToString()
+$hmac = [System.Security.Cryptography.HMACSHA256]::new([Text.Encoding]::UTF8.GetBytes($secret))
+$sig = [Convert]::ToHexString($hmac.ComputeHash([Text.Encoding]::UTF8.GetBytes("$ts.$body"))).ToLower()
+Invoke-RestMethod -Method Post -Uri http://localhost:5000/api/v1/ingest `
+  -ContentType "application/json" -Body $body `
+  -Headers @{"X-AfterAction-Signature" = $sig; "X-AfterAction-Timestamp" = $ts}
+```
+
+> **Ephemeral data caveat:** the Container Apps filesystem is ephemeral, so
+> ingested documents do not survive a restart until persistent corpus storage
+> lands (roadmap phase 9). Treat the bridge as a staging surface for now.
+
 ## Rate limiting
 
 `/api/v1/*` endpoints are rate-limited per client IP with a fixed window:
@@ -110,7 +146,7 @@ provider call, so an oversized or abusive request never reaches Azure OpenAI.
 ## Testing and coverage
 
 ```powershell
-dotnet test              # 82 hermetic tests; no network, no ambient env
+dotnet test              # 93 hermetic tests; no network, no ambient env
 pwsh tools/coverage.ps1  # merged line coverage across both test projects
 ```
 
