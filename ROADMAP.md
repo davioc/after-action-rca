@@ -26,18 +26,20 @@ a staleness pass over the docs that quote the shipped state; the steps live in
 
 | Phase | Deliverable | Release |
 |-------|-------------|---------|
-| 10 | MCP server mode: expose search and ask as Model Context Protocol tools | v1.4.0 |
-| 11 | Streaming answers: token-streamed `/ask` responses over server-sent events | v1.5.0 |
-| 12 | Observability and cost telemetry: OpenTelemetry traces plus per-request cost reporting | v1.6.0 |
-| 13 | v2.0.0: Azure AI Search hybrid retrieval with semantic ranking | v2.0.0 |
+| 10 | Managed SQL store: Azure SQL Database Serverless free tier as the durable backend, replacing the rolled-back SQLite-on-SMB mount | v1.4.0 |
+| 11 | MCP server mode: expose search and ask as Model Context Protocol tools | v1.5.0 |
+| 12 | Streaming answers: token-streamed `/ask` responses over server-sent events | v1.6.0 |
+| 13 | Observability and cost telemetry: OpenTelemetry traces plus per-request cost reporting | v1.7.0 |
+| 14 | v2.0.0: Azure AI Search hybrid retrieval with semantic ranking | v2.0.0 |
 
 ## Ordering notes
 
 - Phase 7 comes first so every later phase is protected by an eval gate.
-- Phase 9 made phase 8's ingested documents durable through an Azure Files
-  mount. Without the mount, ingested data still lives for the replica's
-  lifetime, which is documented rather than hidden.
-- Phases 10 through 12 are independent of each other and can be reordered if a
+- Phase 9's Azure Files mount was rolled back in operations after SQLite on the
+  SMB mount failed at startup with a database-lock error; `docs/deploy.md`
+  records the findings. Ingested data lives for the replica's lifetime until
+  phase 10 lands, which is documented rather than hidden.
+- Phases 11 through 13 are independent of each other and can be reordered if a
   more urgent need appears.
 
 Phases are a plan, not a promise. Reordering or dropping an item needs owner

@@ -62,22 +62,20 @@ else
 
 builder.Services.AddSingleton(embeddingProvider);
 builder.Services.AddSingleton(chatProvider);
-builder.Services.AddSingleton(sp => new SqliteSectionStore(
-    sp.GetRequiredService<IConfiguration>()["AfterAction:DbPath"]
-        ?? CliPaths.ResolveDatabasePath(corpusArg: null, dbArg: null)));
+builder.Services.AddSingleton<ISectionStore>(
+    sp => StoreFactory.Create(sp.GetRequiredService<IConfiguration>()));
 builder.Services.AddSingleton<SectionSearch>();
 builder.Services.AddSingleton<GroundedAskService>();
 
 // Container Apps has an ephemeral filesystem by default. When AutoIngest is on,
-// seed the database from the corpus shipped in the image before accepting
-// traffic, so a cold start is self-healing. Seeding triggers on an empty store
-// rather than a missing file, so a persistent mount (see docs/deploy.md) left
-// behind by a crashed cold start still gets seeded. Opt-in: tests and local
-// runs keep their own db.
+// seed the store from the corpus shipped in the image before accepting traffic,
+// so a cold start is self-healing. Seeding triggers on an empty store rather
+// than a missing file, so a persistent store (see docs/deploy.md) left behind
+// by a crashed cold start still gets seeded. Opt-in: tests and local runs keep
+// their own db.
 if (builder.Configuration.GetValue<bool>("AfterAction:AutoIngest"))
 {
-    var dbPath = builder.Configuration["AfterAction:DbPath"] ?? CliPaths.ResolveDatabasePath(corpusArg: null, dbArg: null);
-    using var ingestStore = new SqliteSectionStore(dbPath);
+    using var ingestStore = StoreFactory.Create(builder.Configuration);
     if (ingestStore.Count() == 0)
     {
         var corpus = CliPaths.ResolveCorpusDirectory(corpusArg: null);
@@ -172,7 +170,7 @@ app.MapPost("/api/v1/search", async (SearchRequest request, SectionSearch search
 var ingestSecret = builder.Configuration["AfterAction:IngestSecret"];
 var ingestReplayWindowSeconds = builder.Configuration.GetValue("AfterAction:IngestReplayWindowSeconds", 300);
 
-app.MapPost("/api/v1/ingest", async (HttpContext context, SqliteSectionStore store, IEmbeddingProvider embeddings, CancellationToken cancellationToken) =>
+app.MapPost("/api/v1/ingest", async (HttpContext context, ISectionStore store, IEmbeddingProvider embeddings, CancellationToken cancellationToken) =>
 {
     if (string.IsNullOrWhiteSpace(ingestSecret))
     {

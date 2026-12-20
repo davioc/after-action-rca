@@ -23,10 +23,10 @@ public sealed class SectionSearch
 {
     private const int ExcerptLength = 240;
 
-    private readonly SqliteSectionStore _store;
+    private readonly ISectionStore _store;
     private readonly IEmbeddingProvider _provider;
 
-    public SectionSearch(SqliteSectionStore store, IEmbeddingProvider provider)
+    public SectionSearch(ISectionStore store, IEmbeddingProvider provider)
     {
         _store = store;
         _provider = provider;
