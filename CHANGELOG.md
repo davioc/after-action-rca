@@ -3,6 +3,21 @@
 All notable changes to AfterAction are documented in this file. The format
 follows Keep a Changelog, and this project adheres to semantic versioning.
 
+## [1.4.0] - 2026-12-19
+
+### Features
+
+- **Azure SQL Serverless durable store.** The corpus store now sits behind an
+  `ISectionStore` interface with two backends: SQLite for local and hermetic
+  runs, and T-SQL against the Azure SQL Database Serverless free tier for
+  durable deployments. `StoreFactory` switches on `AfterAction:Store`, and the
+  free-tier database auto-pauses when its monthly allowance runs out, so
+  overage billing cannot happen. The store absorbs serverless wake latency
+  with connect retries and a 90-second command timeout. `docs/deploy.md`
+  section 5 replaces the rolled-back Azure Files mount runbook with the
+  free-tier steps, including managed-identity auth and the gated integration
+  test contract.
+
 ## [1.3.0] - 2026-12-16
 
 ### Features
