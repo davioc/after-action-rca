@@ -10,7 +10,7 @@ namespace AfterAction.Core.Embeddings;
 public static class EmbeddingRunner
 {
     public static async Task<int> EmbedMissingAsync(
-        SqliteSectionStore store,
+        ISectionStore store,
         IEmbeddingProvider provider,
         bool force = false,
         CancellationToken cancellationToken = default)

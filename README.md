@@ -124,9 +124,9 @@ Invoke-RestMethod -Method Post -Uri http://localhost:5000/api/v1/ingest `
 ```
 
 > **Ephemeral data caveat:** the Container Apps filesystem is ephemeral by
-> default, so ingested documents do not survive a restart unless the database
-> lives on a persistent Azure Files mount (see `docs/deploy.md`, section 5).
-> Treat the public demo as a staging surface until the mount is configured.
+> default, so ingested documents do not survive a restart unless the store is
+> the managed Azure SQL database described in `docs/deploy.md`, section 5.
+> Treat the public demo as a staging surface until that store is configured.
 
 ## Rate limiting
 

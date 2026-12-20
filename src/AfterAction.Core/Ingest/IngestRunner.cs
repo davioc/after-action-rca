@@ -2,7 +2,7 @@ namespace AfterAction.Core.Ingest;
 
 /// <summary>
 /// Walks a markdown corpus directory, chunks every .md file, and persists the
-/// sections through a <see cref="SqliteSectionStore"/>.
+/// sections through an <see cref="ISectionStore"/>.
 /// </summary>
 public static class IngestRunner
 {
@@ -16,7 +16,7 @@ public static class IngestRunner
     /// Ingests every markdown file in the corpus. FilePath on each chunk is
     /// relative to the corpus root so stored citations stay stable.
     /// </summary>
-    public static IReadOnlyList<SectionChunk> IngestDirectory(string corpusDirectory, SqliteSectionStore store)
+    public static IReadOnlyList<SectionChunk> IngestDirectory(string corpusDirectory, ISectionStore store)
     {
         var all = new List<SectionChunk>();
         foreach (var file in FindCorpusFiles(corpusDirectory))

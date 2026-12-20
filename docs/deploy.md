@@ -76,8 +76,9 @@ az containerapp create `
 `AfterAction__AutoIngest=true` matters: Container Apps has an ephemeral
 filesystem by default, so the app ingests and embeds the corpus shipped in the
 image on cold start when the database store is empty. The sample corpus is 14
-sections, so this takes seconds. Section 5 mounts Azure Files so the database,
-including documents added through the ingest bridge, survives restarts.
+sections, so this takes seconds. Section 5 moves the store to the Azure SQL
+Database free tier so the database, including documents added through the
+ingest bridge, survives restarts.
 
 ## 4. Verify
 
@@ -94,81 +95,97 @@ Invoke-RestMethod -Method Post -Uri "https://$url/api/v1/ask" `
 The `provider` field in responses should read `azure-openai`, confirming the
 swap from the offline stub/mock happened purely through configuration.
 
-## 5. Persistent corpus storage (optional)
+## 5. Durable store: Azure SQL Database free tier (optional)
 
-By default the database lives on the container's ephemeral disk, so documents
-added through the ingest bridge vanish on restart. Mounting an Azure Files
-share makes the database durable: the seeded corpus and every ingested document
-survive cold starts, restarts, and redeploys. At corpus scale the share costs
-cents per month.
+By default the store lives on the container's ephemeral disk, so documents
+added through the ingest bridge vanish on restart. An Azure SQL Database on
+the free tier makes the store durable at a zero baseline cost: each database
+gets 100,000 vCore-seconds, 32 GB of data, and 32 GB of backup per month, and
+when the free allowance is exhausted the database auto-pauses until the next
+calendar month, so overage billing cannot happen. The app talks to SQL through
+the same `ISectionStore` contract as SQLite; SQLite stays the local and
+hermetic-test backend.
 
-SQLite on a network share wants single-writer discipline, so pin the app to one
-replica. Scale-to-zero still works with `--min-replicas 0`.
-
-```powershell
-# Storage account and classic file share
-az storage account create `
-  --name afteractionst --resource-group afteraction-rg --location eastus `
-  --sku Standard_LRS --kind StorageV2
-$accountKey = az storage account keys list `
-  --account-name afteractionst --resource-group afteraction-rg --query key1 -o tsv
-az storage share create `
-  --name afteraction-data --account-name afteractionst --account-key $accountKey
-
-# Attach the share to the environment (account-key auth; managed identity is the
-# hardened alternative, see the storage-mounts docs)
-az containerapp env storage set `
-  --name afteraction-env --resource-group afteraction-rg `
-  --storage-name afteraction-share --storage-type AzureFile `
-  --azure-file-account-name afteractionst `
-  --azure-file-account-key $accountKey `
-  --azure-file-share-name afteraction-data `
-  --access-mode ReadWrite
-```
-
-The CLI has no flags for volume mounts, so export the app spec, merge the block
-below into `properties.template` (keep the image and existing env entries
-already in the file), and update from the file:
+An earlier revision of this runbook mounted an Azure Files share for SQLite.
+That approach is retired: SQLite on an SMB mount crash-looped at startup with
+`SQLite Error 5: database is locked` on the first schema-creation connection,
+even on a clean share with a single replica. The rollback is recorded in the
+roadmap.
 
 ```powershell
-az containerapp show -n afteraction -g afteraction-rg -o yaml > app.yaml
-az containerapp update -n afteraction -g afteraction-rg --yaml app.yaml
+# Some subscriptions need the SQL resource provider registered first
+az provider register --namespace Microsoft.Sql --wait
+
+# New-server creation is refused in some regions ("not accepting creation of new
+# Windows Azure SQL Database servers"). eastus, eastus2, and westus refused for
+# our subscription; centralus accepted. Pick a region that accepts for yours.
+az sql server create `
+  --name afteraction-sql-db --resource-group afteraction-rg --location centralus `
+  --admin-user sqladmin --admin-password "<strong-password>"
+
+# Allow Azure services (Container Apps included) and your dev machine
+az sql server firewall-rule create `
+  --resource-group afteraction-rg --server afteraction-sql-db `
+  --name AllowAzureServices --start-ip-address 0.0.0.0 --end-ip-address 0.0.0.0
+az sql server firewall-rule create `
+  --resource-group afteraction-rg --server afteraction-sql-db `
+  --name AllowDevIP --start-ip-address <your-ip> --end-ip-address <your-ip>
+
+# Free-tier database: serverless General Purpose, free monthly allowance,
+# auto-pause for the rest of the month when the allowance runs out
+az sql db create `
+  --resource-group afteraction-rg --server afteraction-sql-db --name afteraction `
+  --edition GeneralPurpose --family Gen5 --capacity 2 `
+  --compute-model Serverless --use-free-limit `
+  --free-limit-exhaustion-behavior AutoPause
 ```
 
-```yaml
-properties:
-  template:
-    scale:
-      minReplicas: 0
-      maxReplicas: 1
-    volumes:
-    - name: afteraction-data
-      storageType: AzureFile
-      storageName: afteraction-share
-    containers:
-    - name: afteraction
-      env:
-      - name: AfterAction__DbPath
-        value: /app/data/afteraction.db
-      volumeMounts:
-      - volumeName: afteraction-data
-        mountPath: /app/data
+Give the app a managed identity, then create the matching SQL user. Run the
+T-SQL in the portal query editor or in Cloud Shell, signed in as the server
+admin; the user name must match the container app name:
+
+```powershell
+az containerapp identity assign `
+  --name afteraction --resource-group afteraction-rg --system-assigned
+```
+
+```sql
+CREATE USER [afteraction] FROM EXTERNAL PROVIDER;
+ALTER ROLE db_owner ADD MEMBER [afteraction];
+```
+
+`db_owner` is required because the app creates its schema on first use.
+
+Point the app at the SQL store. The connection string uses managed-identity
+auth, so no secret enters the environment:
+
+```powershell
+az containerapp update `
+  --name afteraction --resource-group afteraction-rg `
+  --set-env-vars `
+    AfterAction__Store="azure-sql" `
+    AfterAction__SqlServer__ConnectionString="Server=tcp:afteraction-sql-db.database.windows.net,1433;Database=afteraction;Authentication=Active Directory Managed Identity;Encrypt=True"
 ```
 
 Notes:
 
-- With the mount in place, AutoIngest seeds the bundled corpus once on the first
-  cold start, when the store is empty, then leaves the database alone. Image
-  updates that ship a new bundled corpus do not re-seed an existing database;
-  wipe the share or the database file if you want a clean re-seed.
-- SQLite on SMB supports rollback-journal locking but not WAL, and network
-  shares make concurrent writers risky. One replica keeps one writer. If
-  concurrency ever becomes real, the upgrade path is a Postgres store behind
-  the same retrieval contract.
-- Managed identity authentication for the share (environment identity plus the
-  Storage File Data SMB MI Admin role) keeps the account key out of the
-  environment storage definition; the account-key mode used above remains
-  supported.
+- Cold start: the free-tier database pauses when idle and the first query after
+  a pause pays the resume cost, on the order of seconds. With
+  `AfterAction__AutoIngest=true` and an empty store, seeding runs during that
+  cold start. The store absorbs the wake with three connect retries at 10
+  seconds apart (unless the connection string supplies its own) and a 90-second
+  command timeout, so a slow wake surfaces as latency, not a failed request.
+- Free-allowance exhaustion auto-pauses the database until the next calendar
+  month: the demo is down until then, but it is never billed. Watch monthly
+  usage in the portal.
+- Seeding triggers only on an empty store. For a clean re-seed after a corpus
+  change, truncate `SectionEmbeddings` and then `Sections`.
+- The gated integration tests in `tests/AfterAction.Core.Tests` read
+  `AFTERACTION_SQL_TEST_CONNECTION` (SQL auth for local runs). When the
+  variable is unset they skip, so the hermetic suite never touches the network.
+- SQL server names are globally unique and a refused creation can reserve the
+  name. If a retry says the name already exists in a region where nothing was
+  created, pick a fresh name.
 
 ## Configuration reference
 
@@ -180,7 +197,9 @@ Notes:
 | `AzureOpenAI__EmbeddingDeployment` | `text-embedding-3-small` | Embedding deployment name |
 | `AzureOpenAI__EmbeddingDimensions` | `1536` | Must match the embedding deployment's output size |
 | `AfterAction__AutoIngest` | `false` | Seed the database from the bundled corpus when the store is empty |
-| `AfterAction__DbPath` | resolved | Override the SQLite database location |
+| `AfterAction__DbPath` | resolved | Override the SQLite database location (ignored when the store is `azure-sql`) |
+| `AfterAction__Store` | `sqlite` | Store backend: `sqlite` or `azure-sql`; any other value is rejected at startup |
+| `AfterAction__SqlServer__ConnectionString` | (none) | Required when `AfterAction__Store=azure-sql`; use managed-identity auth in production so no secret enters the environment |
 | `AfterAction__RateLimit__PermitLimit` | `60` | Requests allowed per client IP per window on `/api/v1/*`; `0` disables limiting |
 | `AfterAction__RateLimit__WindowSeconds` | `60` | Length of the fixed rate-limit window |
 | `AfterAction__IngestSecret` | (none) | Shared secret for `POST /api/v1/ingest`; the endpoint answers `503` until set |
@@ -188,18 +207,22 @@ Notes:
 
 ## Known trade-offs (documented, not bugs)
 
-- **Ephemeral database by default.** Without the section 5 mount, AutoIngest
-  rebuilds on every cold start. Fine for the sample corpus; mount Azure Files
-  for durable data.
+- **Ephemeral database by default.** Without the section 5 store, AutoIngest
+  rebuilds on every cold start. Fine for the sample corpus; configure the
+  Azure SQL free tier for durable data.
 - **Azure AI Search is not in v1.** The roadmap lists it, but SQLite + cosine
   already satisfies the retrieval contract behind `SectionSearch`; swapping in
   Azure AI Search is a store-level change when corpus size demands it.
-- **Ephemeral ingest data without a mount.** Documents added through the HMAC
-  ingest bridge vanish on container restart unless the database lives on the
-  section 5 persistent mount; with the mount they survive.
-- **Single-writer discipline on the mount.** SQLite on Azure Files wants one
-  writer, so pin `--max-replicas 1`. A Postgres store behind the same retrieval
-  contract is the upgrade path if concurrency ever becomes real.
+- **Ephemeral ingest data without a store.** Documents added through the HMAC
+  ingest bridge vanish on container restart unless the store is the section 5
+  Azure SQL database; with it they survive.
+- **Serverless resume latency.** The free-tier database pauses when idle and
+  the first query after a pause pays the resume cost, on the order of seconds.
+  Acceptable at demo scale; a provisioned SKU removes the pause at a monthly
+  cost.
+- **Free-allowance ceiling.** 100,000 vCore-seconds per month is plenty for
+  demo traffic, and exhaustion auto-pauses the database for the rest of the
+  calendar month instead of billing you.
 - **Per-replica rate limiting.** The fixed-window limiter counts per replica,
   so with multiple Container Apps replicas the effective limit scales with the
   replica count. It is a runaway-client guard at v1 scale; a distributed

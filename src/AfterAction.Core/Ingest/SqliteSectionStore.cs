@@ -7,7 +7,7 @@ namespace AfterAction.Core.Ingest;
 /// SQLite persistence for section chunks. Phase 2 adds embeddings on top of
 /// the same table and migrates to Azure AI Search behind the same interface.
 /// </summary>
-public sealed class SqliteSectionStore : IDisposable
+public sealed class SqliteSectionStore : ISectionStore
 {
     private readonly string _connectionString;
 
