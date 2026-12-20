@@ -141,8 +141,12 @@ az sql db create `
 ```
 
 Give the app a managed identity, then create the matching SQL user. Run the
-T-SQL in the portal query editor or in Cloud Shell, signed in as the server
-admin; the user name must match the container app name:
+T-SQL over a connection authenticated with Microsoft Entra ID, for example
+the portal query editor signed in as the server's Entra admin; create one
+first with `az sql server ad-admin create` if the server has none. A SQL-auth
+connection is rejected with Msg 33159, because only Entra-authenticated
+connections can create external users. The user name must match the container
+app name:
 
 ```powershell
 az containerapp identity assign `
