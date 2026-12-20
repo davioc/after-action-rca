@@ -12,6 +12,13 @@ namespace AfterAction.Core.Ingest;
 /// </summary>
 public sealed class SqlServerSectionStore : ISectionStore
 {
+    /// <summary>
+    /// Command timeout in seconds. A serverless database resuming from
+    /// auto-pause can take the better part of a minute on the first query, so
+    /// the default 30-second command timeout is too tight for a cold wake.
+    /// </summary>
+    internal const int CommandTimeoutSeconds = 90;
+
     private readonly string _connectionString;
     private readonly object _initLock = new();
     private bool _schemaEnsured;
@@ -23,7 +30,17 @@ public sealed class SqlServerSectionStore : ISectionStore
             throw new ArgumentException("A connection string is required.", nameof(connectionString));
         }
 
-        _connectionString = connectionString;
+        // The free-tier database auto-pauses when idle, and the first connect
+        // after a pause pays the resume cost. Retries bridge the wake unless
+        // the operator supplied their own retry settings.
+        var builder = new SqlConnectionStringBuilder(connectionString);
+        if (!connectionString.Contains("ConnectRetryCount", StringComparison.OrdinalIgnoreCase))
+        {
+            builder.ConnectRetryCount = 3;
+            builder.ConnectRetryInterval = 10;
+        }
+
+        _connectionString = builder.ConnectionString;
     }
 
     /// <summary>
@@ -36,7 +53,7 @@ public sealed class SqlServerSectionStore : ISectionStore
         using var connection = OpenConnection();
         using var transaction = connection.BeginTransaction();
 
-        using (var delete = connection.CreateCommand())
+        using (var delete = NewCommand(connection))
         {
             delete.Transaction = transaction;
             delete.CommandText = "DELETE FROM Sections WHERE FilePath = @path;";
@@ -46,7 +63,7 @@ public sealed class SqlServerSectionStore : ISectionStore
 
         foreach (var chunk in chunks)
         {
-            using var insert = connection.CreateCommand();
+            using var insert = NewCommand(connection);
             insert.Transaction = transaction;
             insert.CommandText = """
                 INSERT INTO Sections (FilePath, Title, Heading, Ordinal, [Date], Content)
@@ -68,7 +85,7 @@ public sealed class SqlServerSectionStore : ISectionStore
     {
         EnsureSchema();
         using var connection = OpenConnection();
-        using var command = connection.CreateCommand();
+        using var command = NewCommand(connection);
         command.CommandText = """
             SELECT FilePath, Title, Heading, Ordinal, [Date], Content
             FROM Sections
@@ -95,7 +112,7 @@ public sealed class SqlServerSectionStore : ISectionStore
     {
         EnsureSchema();
         using var connection = OpenConnection();
-        using var command = connection.CreateCommand();
+        using var command = NewCommand(connection);
         command.CommandText = "SELECT COUNT(*) FROM Sections;";
         return Convert.ToInt32(command.ExecuteScalar());
     }
@@ -105,7 +122,7 @@ public sealed class SqlServerSectionStore : ISectionStore
     {
         EnsureSchema();
         using var connection = OpenConnection();
-        using var command = connection.CreateCommand();
+        using var command = NewCommand(connection);
         command.CommandText = """
             SELECT s.Id, s.Content
             FROM Sections s
@@ -138,7 +155,7 @@ public sealed class SqlServerSectionStore : ISectionStore
 
         foreach (var embedding in embeddings)
         {
-            using var command = connection.CreateCommand();
+            using var command = NewCommand(connection);
             command.Transaction = transaction;
             command.CommandText = """
                 IF EXISTS (SELECT 1 FROM SectionEmbeddings WHERE SectionId = @id)
@@ -165,7 +182,7 @@ public sealed class SqlServerSectionStore : ISectionStore
     {
         EnsureSchema();
         using var connection = OpenConnection();
-        using var command = connection.CreateCommand();
+        using var command = NewCommand(connection);
         command.CommandText = """
             SELECT s.FilePath, s.Title, s.Heading, s.Ordinal, s.[Date], s.Content, e.Vector
             FROM Sections s
@@ -198,7 +215,7 @@ public sealed class SqlServerSectionStore : ISectionStore
     {
         EnsureSchema();
         using var connection = OpenConnection();
-        using var command = connection.CreateCommand();
+        using var command = NewCommand(connection);
         command.CommandText = "SELECT COUNT(*) FROM SectionEmbeddings;";
         return Convert.ToInt32(command.ExecuteScalar());
     }
@@ -208,7 +225,7 @@ public sealed class SqlServerSectionStore : ISectionStore
     {
         EnsureSchema();
         using var connection = OpenConnection();
-        using var command = connection.CreateCommand();
+        using var command = NewCommand(connection);
         command.CommandText = "DELETE FROM SectionEmbeddings;";
         command.ExecuteNonQuery();
     }
@@ -233,7 +250,7 @@ public sealed class SqlServerSectionStore : ISectionStore
             }
 
             using var connection = OpenConnection();
-            using var command = connection.CreateCommand();
+            using var command = NewCommand(connection);
             command.CommandText = """
                 IF OBJECT_ID(N'Sections', N'U') IS NULL
                 CREATE TABLE Sections (
@@ -270,6 +287,13 @@ public sealed class SqlServerSectionStore : ISectionStore
         var connection = new SqlConnection(_connectionString);
         connection.Open();
         return connection;
+    }
+
+    private SqlCommand NewCommand(SqlConnection connection)
+    {
+        var command = connection.CreateCommand();
+        command.CommandTimeout = CommandTimeoutSeconds;
+        return command;
     }
 
     public void Dispose()

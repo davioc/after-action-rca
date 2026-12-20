@@ -172,7 +172,9 @@ Notes:
 - Cold start: the free-tier database pauses when idle and the first query after
   a pause pays the resume cost, on the order of seconds. With
   `AfterAction__AutoIngest=true` and an empty store, seeding runs during that
-  cold start.
+  cold start. The store absorbs the wake with three connect retries at 10
+  seconds apart (unless the connection string supplies its own) and a 90-second
+  command timeout, so a slow wake surfaces as latency, not a failed request.
 - Free-allowance exhaustion auto-pauses the database until the next calendar
   month: the demo is down until then, but it is never billed. Watch monthly
   usage in the portal.
